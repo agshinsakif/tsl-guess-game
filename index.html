@@ -197,7 +197,7 @@ const TX = {
   aPlayers:"Players",aPlayersSub:"Only you can create accounts. Players cannot sign up themselves.",add:"Add",del:"Delete",reset:"Reset password",
   confirmDel:u=>`Delete ${u}? Their past picks stay in the database but they disappear from the standings.`,newPwFor:u=>`New password for ${u}`,
   aSeason:"Season & data",dataUpdated:"Fixture data updated",startWeek:"Game starts from week",syncNow:"Sync kickoff times",syncOk:n=>`Synced (${n} changed)`,syncNeeded:"Kickoff times changed — syncing…",
-  aFix:"Fix kickoff times",aFixSub:"Only kickoff times can be changed. Scores and odds always come from the automatic data. Leave a box empty to use the automatic time.",aImport:"Import picks from Excel",aImportSub:"Copies the picks saved in your spreadsheet to player accounts.",
+  aImport:"Import picks from Excel",aImportSub:"Copies the picks saved in your spreadsheet to player accounts.",
   importBtn:"Import",imported:n=>`${n} picks imported`,skip:"— skip —",refreshCache:"Clear players' pick cache",kickoff:"Kickoff (local)",score:"Score",
   setupTitle:"Almost there",setupText:"Paste your Firebase config at the top of <code>index.html</code> (see README.md).",created:"Created",
   current:"This week",rename:"Rename",newNameFor:u=>`New username for ${u}`,errTaken:"That username is already taken.",deleted:u=>`${u} deleted`,pwReset:u=>`Password reset for ${u}`,startSaved:w=>`Game now starts from week ${w}`,cacheCleared:"Pick cache cleared",savedOv:id=>`Saved ${id}`,added:u=>`Player ${u} added`,renamed:(a,b)=>`${a} → ${b} (picks moved)`,working:"Working…",you:"you",none:"—",pick:"Pick"},
@@ -215,7 +215,7 @@ const TX = {
   aPlayers:"Oyuncular",aPlayersSub:"Hesapları sadece sen açabilirsin. Oyuncular kendileri kayıt olamaz.",add:"Ekle",del:"Sil",reset:"Şifre sıfırla",
   confirmDel:u=>`${u} silinsin mi? Eski tahminleri veritabanında kalır ama sıralamadan çıkar.`,newPwFor:u=>`${u} için yeni şifre`,
   aSeason:"Sezon ve veri",dataUpdated:"Fikstür verisi güncellendi",startWeek:"Oyun şu haftadan başlar",syncNow:"Maç saatlerini eşitle",syncOk:n=>`Eşitlendi (${n} değişti)`,syncNeeded:"Maç saatleri değişti — eşitleniyor…",
-  aFix:"Maç saatlerini düzelt",aFixSub:"Sadece maç saati değiştirilebilir. Skor ve oranlar her zaman otomatik veriden gelir. Otomatik saati kullanmak için kutuyu boş bırak.",aImport:"Excel'den tahmin aktar",aImportSub:"Tablondaki tahminleri oyuncu hesaplarına kopyalar.",
+  aImport:"Excel'den tahmin aktar",aImportSub:"Tablondaki tahminleri oyuncu hesaplarına kopyalar.",
   importBtn:"Aktar",imported:n=>`${n} tahmin aktarıldı`,skip:"— atla —",refreshCache:"Oyuncu tahmin önbelleğini temizle",kickoff:"Başlama (yerel)",score:"Skor",
   setupTitle:"Az kaldı",setupText:"Firebase ayarlarını <code>index.html</code> dosyasının başına yapıştır (README.md'ye bak).",created:"Oluşturuldu",
   current:"Bu hafta",rename:"Yeniden adlandır",newNameFor:u=>`${u} için yeni kullanıcı adı`,errTaken:"Bu kullanıcı adı zaten alınmış.",deleted:u=>`${u} silindi`,pwReset:u=>`${u} şifresi sıfırlandı`,startSaved:w=>`Oyun artık ${w}. haftadan başlıyor`,cacheCleared:"Tahmin önbelleği temizlendi",savedOv:id=>`${id} kaydedildi`,added:u=>`${u} eklendi`,renamed:(a,b)=>`${a} → ${b} (tahminler taşındı)`,working:"Çalışıyor…",you:"sen",none:"—",pick:"Tahmin"}
@@ -243,8 +243,7 @@ const pickOf = (u, id) => S.picks[u]?.[id] || null;
 
 function buildMatches() {
   S.M = S.data.matches.map(m => {
-    const o = S.ov[m.id] || {};
-    const k = o.k || m.k;
+    const k = m.k;
     return { ...m, k, kt: Date.parse(k) };
   });
   S.byId = Object.fromEntries(S.M.map(m => [m.id, m]));
@@ -299,10 +298,6 @@ async function loadCfg() { const s = await getDoc(doc(db, "config", "public")); 
 async function loadPlayers() {
   const qs = await getDocs(collection(db, "users"));
   S.players = qs.docs.map(d => ({ uid:d.id, ...d.data() })).sort((a, b) => a.d.localeCompare(b.d, "tr"));
-}
-async function loadOverrides() {
-  const qs = await getDocs(collection(db, "overrides"));
-  S.ov = Object.fromEntries(qs.docs.map(d => [d.id, d.data()])); buildMatches();
 }
 function cacheGet() {
   try { const c = JSON.parse(localStorage.getItem("tsl.cache") || "{}"); return c.v === (S.cfg.cacheVer || 1) ? c : { v:(S.cfg.cacheVer || 1), d:{} }; }
@@ -387,7 +382,7 @@ async function onUser(user) {
   }
   S.wantAdmin = false; $("#dlgAdmin").close?.(); S.me = me; S.view = me.admin ? "admin" : "game";
   $("#main").innerHTML = `<p class="mut" style="text-align:center;margin-top:80px">…</p>`;
-  await loadOverrides(); await loadPlayers();
+  buildMatches(); await loadPlayers();
   if (me.admin) { const n = await syncMatches(false).catch(e => (console.warn(e), null)); if (n) toast(t("syncOk", n)); }
   await loadPicks();
   S.week = S.week ?? activeWeek(); render();
@@ -529,7 +524,7 @@ async function confirmPicks() {
 
 /* ---------------- admin ---------------- */
 function renderAdmin() {
-  const ws = S.weeks, fw = S.fixWeek ?? activeWeek(), legacy = S.data.legacy || {};
+  const ws = S.weeks, legacy = S.data.legacy || {};
   const upd = new Date(S.data.updated);
   let h = `<div class="agrid">
   <div class="card"><h3>${t("aPlayers")}</h3><div class="mut" style="font-size:13px">${t("aPlayersSub")}</div>
@@ -550,20 +545,8 @@ function renderAdmin() {
       ${S.players.map(p => `<option value="${p.u}" ${p.u === normU(n) ? "selected" : ""}>${esc(p.d)}</option>`).join("")}</select>`).join("")}
     <button class="btn pri full" data-act="import">${t("importBtn")}</button></div>
   </div>
-  <div class="card" style="padding:18px;margin-top:18px"><div class="row" style="align-items:center"><h3 style="margin:0">${t("aFix")}</h3>
-    <select id="fixWk" style="flex:0 0 auto;width:auto">${ws.map(x => `<option value="${x}" ${x === fw ? "selected" : ""}>${t("week")} ${x}</option>`).join("")}</select></div>
-    <div class="mut" style="font-size:13px;margin:4px 0 10px">${t("aFixSub")}</div><div style="overflow-x:auto"><table class="ovt">
-    <tr><th>${t("team")}</th><th>${t("kickoff")}</th><th></th></tr>`;
-  for (const m of weekMatches(fw)) {
-    const o = S.ov[m.id] || {}, raw = S.data.matches.find(x => x.id === m.id);
-    const loc = ms => { const d = new Date(ms); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
-    h += `<tr data-ov="${m.id}"><td>${esc(team(m.h).c)} – ${esc(team(m.a).c)}<br><span class="mut" style="font-size:11.5px">${new Date(raw.k).toLocaleString(LOC(), {weekday:"short", day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"})}</span></td>
-      <td><input type="datetime-local" data-f="k" value="${o.k ? loc(Date.parse(o.k)) : ""}" placeholder="${loc(Date.parse(raw.k))}" title="${new Date(raw.k).toLocaleString(LOC())}"></td>
-      <td><button class="btn sm" data-act="saveOv" data-id="${m.id}">${t("save")}</button></td></tr>`;
-  }
-  h += `</table></div></div>`;
+`;
   $("#main").innerHTML = h;
-  $("#fixWk").onchange = e => { S.fixWeek = +e.target.value; renderAdmin(); };
   $("#fAdd").onsubmit = async e => {
     e.preventDefault(); if (S.lock) return; S.lock = true;
     const bt = e.target.querySelector("button"); bt.classList.add("busy"); $("#addErr").textContent = "";
@@ -626,14 +609,6 @@ async function deletePlayer(p) {
   const b = writeBatch(db); b.delete(doc(db, "users", p.uid)); b.delete(doc(db, "names", p.u)); await b.commit(); await loadPlayers();
 }
 async function bumpCache() { const v = (S.cfg.cacheVer || 1) + 1; await setDoc(doc(db, "config", "public"), { cacheVer:v }, { merge:true }); S.cfg.cacheVer = v; }
-async function saveOverride(id) {
-  const tr = document.querySelector(`[data-ov="${id}"]`), f = k => tr.querySelector(`[data-f="${k}"]`).value.trim();
-  const o = {};
-  if (f("k")) o.k = new Date(f("k")).toISOString().slice(0, 16) + ":00Z";
-  if (Object.keys(o).length) await setDoc(doc(db, "overrides", id), o); else await deleteDoc(doc(db, "overrides", id));
-  if (Object.keys(o).length) S.ov[id] = o; else delete S.ov[id];
-  buildMatches(); if (o.k || !S.ov[id]) await syncMatches(true); toast(t("savedOv", id));
-}
 async function importLegacy() {
   const legacy = S.data.legacy || {}; let n = 0;
   for (const sel of document.querySelectorAll("[data-legacy]")) {
@@ -649,7 +624,7 @@ async function importLegacy() {
 }
 
 /* ---------------- events ---------------- */
-const ASYNC = new Set(["confirm", "delUser", "resetPw", "renameUser", "saveSw", "sync", "bumpCache", "saveOv", "import"]);
+const ASYNC = new Set(["confirm", "delUser", "resetPw", "renameUser", "saveSw", "sync", "bumpCache", "import"]);
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const act = b.dataset.act;
@@ -683,7 +658,6 @@ document.addEventListener("click", async e => {
     else if (act === "saveSw") { const v = +$("#sw").value; await setDoc(doc(db, "config", "public"), { startWeek:v }, { merge:true }); S.cfg.startWeek = v; await loadPicks(); toast(t("startSaved", v)); }
     else if (act === "sync") { const n = await syncMatches(true); toast(t("syncOk", n)); }
     else if (act === "bumpCache") { await bumpCache(); toast(t("cacheCleared")); }
-    else if (act === "saveOv") await saveOverride(b.dataset.id);
     else if (act === "import") await importLegacy();
   } catch (er) { console.error(er); toast(er.code === "auth/requires-recent-login" ? t("errRecent") : (er.message || "Error")); }
   finally { if (slow) { S.lock = false; b.classList.remove("busy"); } }
