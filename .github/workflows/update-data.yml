@@ -1,0 +1,163 @@
+# Updates data.json (fixtures, kickoff times, results, odds) every 3 hours.
+# Run it by hand any time: GitHub repo → Actions → "Update match data" → Run workflow.
+name: Update match data
+
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: update-data
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch and merge data
+        run: |
+          python3 - <<'PY'
+          import json, re, unicodedata, urllib.request, datetime
+          from html.parser import HTMLParser
+
+          SEASON = "2026"
+          FIXTURES = f"https://fixturedownload.com/feed/json/super-lig-{SEASON}"
+          CROSSTABLE = f"https://www.transfermarkt.com/super-lig/kreuztabelle/wettbewerb/TR1/saison_id/{SEASON}"
+          ODDS = "https://footystats.org/turkey/super-lig/odds"
+
+          # key: (display name, 3-letter code, every spelling used by the sources)
+          TEAMS = {
+            "ALY": ("Alanyaspor", "ALY", ["Alanyaspor"]),
+            "AMD": ("Amed SF", "AMD", ["Amedspor", "Amed SK", "Amed", "Amed Sportif"]),
+            "BJK": ("Beşiktaş", "BJK", ["Besiktas", "Beşiktaş JK", "Besiktas JK"]),
+            "CRS": ("Çaykur Rizespor", "ÇRS", ["Caykur Rizespor", "Rizespor"]),
+            "CRM": ("Çorum FK", "ÇRM", ["Çorum", "Corum FK", "Çorum Belediyespor"]),
+            "ERZ": ("Erzurumspor", "ERZ", ["Erzurumspor FK", "BB Erzurumspor"]),
+            "EYP": ("Eyüpspor", "EYP", ["Eyupspor"]),
+            "FB":  ("Fenerbahçe", "FB", ["Fenerbahce"]),
+            "GS":  ("Galatasaray", "GS", ["Galatasaray"]),
+            "GFK": ("Gaziantep FK", "GFK", ["Gaziantep"]),
+            "GEN": ("Gençlerbirliği", "GEN", ["Gençlerbirligi", "Genclerbirligi Ankara", "Genclerbirligi"]),
+            "GOZ": ("Göztepe", "GÖZ", ["Goztepe"]),
+            "BFK": ("İstanbul Başakşehir", "BFK", ["Istanbul Basaksehir", "Basaksehir FK", "Başakşehir", "Basaksehir"]),
+            "KSP": ("Kasımpaşa", "KSP", ["Kasimpasa"]),
+            "KOC": ("Kocaelispor", "KOC", ["Kocaelispor"]),
+            "KON": ("Konyaspor", "KON", ["Konyaspor"]),
+            "SAM": ("Samsunspor", "SAM", ["Samsunspor"]),
+            "TS":  ("Trabzonspor", "TS", ["Trabzonspor"]),
+          }
+          def norm(s):
+              s = (s or "").replace("ı", "i").replace("İ", "I")
+              s = "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
+              return re.sub(r"[^a-z0-9]", "", s.lower())
+          ALIAS = {}
+          for k, (n, c, al) in TEAMS.items():
+              for a in [n, *al]: ALIAS[norm(a)] = k
+          team = lambda s: ALIAS.get(norm(s))
+
+          def get(url):
+              req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36", "Accept-Language": "en-US,en;q=0.9"})
+              return urllib.request.urlopen(req, timeout=45).read().decode("utf-8", "replace")
+
+          data = json.load(open("data.json", encoding="utf-8"))
+          before = json.dumps(data["matches"], sort_keys=True, ensure_ascii=False)
+          M = {m["id"]: m for m in data["matches"]}
+          now = datetime.datetime.now(datetime.timezone.utc)
+          kt = lambda m: datetime.datetime.strptime(m["k"], "%Y-%m-%dT%H:%M:00Z").replace(tzinfo=datetime.timezone.utc)
+
+          # 1) fixtures + kickoff times + results (fixturedownload.com)
+          try:
+              for f in json.loads(get(FIXTURES)):
+                  h, a = team(f["HomeTeam"]), team(f["AwayTeam"])
+                  if not h or not a:
+                      print("unknown team:", f["HomeTeam"], f["AwayTeam"]); continue
+                  mid = f"{h}-{a}"
+                  k = datetime.datetime.strptime(f["DateUtc"][:16], "%Y-%m-%d %H:%M").strftime("%Y-%m-%dT%H:%M:00Z")
+                  m = M.setdefault(mid, {"id": mid, "h": h, "a": a, "s": None, "o": None})
+                  m["w"], m["k"] = int(f["RoundNumber"]), k
+                  if f.get("HomeTeamScore") is not None and f.get("AwayTeamScore") is not None:
+                      m["s"] = f'{f["HomeTeamScore"]}-{f["AwayTeamScore"]}'
+              print("fixtures ok")
+          except Exception as e:
+              print("fixtures failed:", e)
+
+          # small HTML -> tables / text helper
+          class P(HTMLParser):
+              def __init__(s):
+                  super().__init__(); s.tables, s.tokens, s.cell = [], [], None
+              def handle_starttag(s, tag, at):
+                  at = dict(at)
+                  if tag == "table": s.tables.append([])
+                  elif tag == "tr" and s.tables: s.tables[-1].append([])
+                  elif tag in ("td", "th") and s.tables and s.tables[-1]: s.cell = {"text": "", "names": []}; s.tables[-1][-1].append(s.cell)
+                  if s.cell is not None and tag in ("a", "img"):
+                      for k in ("title", "alt"):
+                          if at.get(k): s.cell["names"].append(at[k])
+              def handle_endtag(s, tag):
+                  if tag in ("td", "th"): s.cell = None
+              def handle_data(s, d):
+                  if d.strip(): s.tokens.append(d.strip())
+                  if s.cell is not None: s.cell["text"] += d
+          def parse(html):
+              p = P(); p.feed(html); return p
+
+          # 2) results the fixture feed has not got yet (Transfermarkt cross table)
+          try:
+              p = parse(get(CROSSTABLE)); added = 0
+              for tb in p.tables:
+                  rows = []
+                  for tr in tb:
+                      ids = [team(x) for c in tr[:3] for x in c["names"] + [c["text"]] if team(x)]
+                      if ids: rows.append((ids[0], tr))
+                  if len(rows) < 15: continue
+                  head = next((tr for tr in tb if sum(1 for c in tr for x in c["names"] if team(x)) >= 15), None)
+                  cols = [team(next(x for x in c["names"] if team(x))) for c in head if any(team(x) for x in c["names"])] if head else [r[0] for r in rows]
+                  for h, tr in rows:
+                      cells = tr[-len(cols):]
+                      for a, c in zip(cols, cells):
+                          sc = re.fullmatch(r"\s*(\d+):(\d+)\s*", c["text"])
+                          m = M.get(f"{h}-{a}")
+                          if sc and m and not m.get("s") and kt(m) < now - datetime.timedelta(hours=2):
+                              m["s"] = f"{sc[1]}-{sc[2]}"; added += 1
+                  break
+              print("transfermarkt ok, results added:", added)
+          except Exception as e:
+              print("transfermarkt failed:", e)
+
+          # 3) odds for upcoming matches (FootyStats); odds freeze once a match has started
+          try:
+              tk = parse(get(ODDS)).tokens; found = 0
+              num = lambda s: re.fullmatch(r"\d{1,3}\.\d{1,2}", s)
+              for i, x in enumerate(tk):
+                  if x.lower() != "vs": continue
+                  h = next((team(tk[j]) for j in range(i - 1, max(i - 6, -1), -1) if team(tk[j])), None)
+                  aj = next((j for j in range(i + 1, min(i + 5, len(tk))) if team(tk[j])), None)
+                  if not h or aj is None: continue
+                  odds = [float(v) for v in tk[aj + 1: aj + 8] if num(v)][:3]
+                  m = M.get(f"{h}-{team(tk[aj])}")
+                  if m and len(odds) == 3 and kt(m) > now:
+                      m["o"] = {"1": odds[0], "X": odds[1], "2": odds[2]}; found += 1
+              print("odds ok, matches:", found)
+          except Exception as e:
+              print("odds failed:", e)
+
+          data["matches"] = sorted(M.values(), key=lambda m: (m["w"], m["k"], m["id"]))
+          data["teams"] = {k: {"n": n, "c": c} for k, (n, c, _) in TEAMS.items()}
+          if json.dumps(data["matches"], sort_keys=True, ensure_ascii=False) != before:
+              data["updated"] = now.strftime("%Y-%m-%dT%H:%M:00Z")
+              json.dump(data, open("data.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+              print("data.json updated")
+          else:
+              print("no changes")
+          PY
+
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.json
+          git diff --cached --quiet || (git commit -m "Update match data" && git push)
