@@ -382,7 +382,7 @@ function teamTable() {
   }
   const mode = localStorage.getItem("tsl.ts") === "table" ? "table" : "az", me = S.me.u;
   const order = mode === "table" ? leagueTable().map(x => x.k) : Object.keys(T).sort((a, b) => team(a).n.localeCompare(team(b).n, "tr"));
-  return `<div class="chead"><span class="mut" style="font-size:13px">${t("teamNote")}</span><div class="seg"><button data-act="ts" data-v="az" class="${mode === "az" ? "on" : ""}">${t("sortAZ")}</button><button data-act="ts" data-v="table" class="${mode === "table" ? "on" : ""}">${t("sortTable")}</button></div></div>
+  return `<div class="tmhead"><div class="seg"><button data-act="ts" data-v="az" class="${mode === "az" ? "on" : ""}">${t("sortAZ")}</button><button data-act="ts" data-v="table" class="${mode === "table" ? "on" : ""}">${t("sortTable")}</button></div><p class="mut">${t("teamNote")}</p></div>
     <div class="xscroll"><table class="tm"><tr><th>${t("team")}</th>${S.players.map(p => `<th class="${p.u === me ? "me" : ""}">${esc(p.d)}</th>`).join("")}</tr>` +
     order.map(k => { const r = T[k], best = Math.max(0, ...S.players.map(p => r.c[p.u] || 0));
       return `<tr><td>${esc(team(k).n)}</td>${S.players.map(p => { const c = r.c[p.u] || 0; return `<td class="${p.u === me ? "me" : ""}">${r.n ? (c === best && best > 0 ? `<b>${c}</b>` : c) + `<span class="mut">/${r.n}</span>` : `<span class="mut">–</span>`}</td>`; }).join("")}</tr>`; }).join("") + `</table></div>`;
@@ -409,8 +409,8 @@ function renderResults() {
   const sc = scores(), v = localStorage.getItem("tsl.rv") === "tabs" ? "tabs" : "all", D = rankDefs();
   let h = `<div class="rhead"><div class="seg"><button data-act="rv" data-v="all" class="${v === "all" ? "on" : ""}">${t("viewAll")}</button><button data-act="rv" data-v="tabs" class="${v === "tabs" ? "on" : ""}">${t("viewTabs")}</button></div></div>`;
   if (!sc.length) return h + `<p class="mut">${t("noPlayers")}</p>`;
-  if (v === "all") return h + `<div class="rgrid">${["c", "x", "wc", "wo", "t"].map(k => `<div class="card pad${k === "t" ? " wide" : ""}"><h3>${D[k][0]}</h3>${rankTable(k, sc)}</div>`).join("")}${weekCard(sc, S.week)}</div>`;
-  return h + `<div class="rcol"><div class="card pad"><div class="tabs">${["c", "x", "wc", "wo", "t"].map(k => `<button class="${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${D[k][0]}</button>`).join("")}</div>${rankTable(S.tab, sc)}</div>${weekCard(sc, S.week)}</div>`;
+  if (v === "all") return h + `<div class="rgrid">${weekCard(sc, S.week)}${["c", "x", "wc", "wo", "t"].map(k => `<div class="card pad${k === "t" ? " wide" : ""}"><h3>${D[k][0]}</h3>${rankTable(k, sc)}</div>`).join("")}</div>`;
+  return h + `<div class="rcol">${weekCard(sc, S.week)}<div class="card pad"><div class="tabs">${["c", "x", "wc", "wo", "t"].map(k => `<button class="${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${D[k][0]}</button>`).join("")}</div>${rankTable(S.tab, sc)}</div></div>`;
 }
 function renderLeague() {
   return `<div class="card pad narrow"><h3>${t("leagueTab")}</h3><table><tr><th>#</th><th>${t("team")}</th><th>${t("P")}</th><th>${t("W")}</th><th>${t("D")}</th><th>${t("L")}</th><th>${t("goals")}</th><th>${t("GD")}</th><th>${t("Pts")}</th></tr>` +
