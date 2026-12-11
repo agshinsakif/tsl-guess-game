@@ -130,3 +130,21 @@ a.btn{text-decoration:none;display:inline-block;color:inherit}
 .opts{grid-template-columns:1fr .75fr 1fr}
 .opt span{text-align:center;line-height:1.2;overflow-wrap:anywhere}
 .teams .h,.teams .a{overflow-wrap:anywhere;line-height:1.25}
+
+.wide{grid-column:1/-1}
+.xscroll{overflow-x:auto}
+.tm th:first-child,.tm td:first-child{width:auto;color:inherit;text-align:left;white-space:nowrap}
+.tm th:nth-child(2),.tm td:nth-child(2){text-align:right}
+.tm th,.tm td{padding-left:10px;padding-right:10px}
+.tm td.me,.tm th.me{background:var(--accs)}
+.tm td b{color:var(--ok)}
+/* loading screen */
+#boot{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;transition:opacity .35s}
+#boot.done{opacity:0;pointer-events:none}
+#boot .bx{text-align:center;width:min(260px,72vw)}
+#boot .logo{width:56px;height:56px;border-radius:16px;font-size:20px;margin:0 auto 20px;animation:pulse 1.4s ease-in-out infinite}
+#boot .track{height:6px;background:var(--soft);border-radius:99px;overflow:hidden}
+#boot .fill{height:100%;width:6%;background:var(--acc);border-radius:99px;transition:width .25s ease-out}
+#boot .lbl{margin-top:12px;font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+#boot.fail .fill{background:var(--bad);width:100%!important}
+@keyframes pulse{50%{transform:scale(1.07)}}

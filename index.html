@@ -6,8 +6,32 @@
 <title>TSL Guess Game</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='46' fill='%23c8102e'/><text x='50' y='66' font-size='46' text-anchor='middle' fill='white' font-family='Arial' font-weight='700'>1X2</text></svg>">
 <link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js">
 </head>
 <body data-page="login">
+<div id="boot"><div class="bx"><div class="logo">1X2</div><div class="track"><div class="fill" id="bootfill"></div></div><div class="lbl" id="bootlbl"></div></div></div>
+<script>
+(function () {
+  var tr = (localStorage.getItem("tsl.lang") || (navigator.language || "")).slice(0, 2) === "tr", txt = tr ? "Yükleniyor…" : "Loading…";
+  var shown = 6, floor = 6, el = document.getElementById("bootfill"), lb = document.getElementById("bootlbl"), done = false;
+  window.__prog = function (p) { if (p > floor) floor = p; };
+  var iv = setInterval(function () {                       // eases toward the latest step, then creeps so it never looks frozen
+    if (shown < floor) shown += (floor - shown) * 0.35 + 0.2; else shown += (92 - shown) * 0.01;
+    if (shown > 96) shown = 96;
+    el.style.width = shown + "%"; lb.textContent = txt + " " + Math.round(shown) + "%";
+  }, 100);
+  window.__bootDone = function () {
+    if (done) return; done = true; clearInterval(iv); el.style.width = "100%"; lb.textContent = txt + " 100%";
+    var b = document.getElementById("boot"); setTimeout(function () { b.classList.add("done"); setTimeout(function () { b.remove(); }, 400); }, 120);
+  };
+  window.__bootFail = function (m) { clearInterval(iv); document.getElementById("boot").classList.add("fail"); lb.textContent = m; };
+  window.__data = fetch("data.json?" + Date.now()).then(function (r) { return r.json(); });
+  setTimeout(function () { window.__prog(14); }, 0);
+})();
+</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

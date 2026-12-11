@@ -19,7 +19,7 @@ const EMAIL_DOMAIN = "tsl-guess.app";      // fake e-mail domain used behind use
 const PAGE = document.body.dataset.page;          // "login" | "game" | "admin"
 document.body.insertAdjacentHTML("beforeend", `
 <header id="hdr"></header>
-<main id="main"><p class="mut" style="text-align:center;margin-top:80px">…</p></main>
+<main id="main"></main>
 <div class="savebar" id="savebar"><div class="bar"><span id="saveInfo"></span><div class="sp"></div>
   <button class="btn" data-act="discard" data-t="discard"></button><button class="btn pri" data-act="confirm" data-t="confirm"></button></div></div>
 <dialog id="dlgPw"><form class="card" method="dialog" id="formPw">
@@ -54,7 +54,7 @@ const TX = {
   aImport:"Import picks from Excel",aImportSub:"Copies the picks saved in your spreadsheet to player accounts.",
   importBtn:"Import",imported:n=>`${n} picks imported`,skip:"— skip —",refreshCache:"Clear players' pick cache",kickoff:"Kickoff (local)",score:"Score",
   setupTitle:"Almost there",setupText:"Paste your Firebase config at the top of <code>index.html</code> (see README.md).",created:"Created",
-  current:"This week",rename:"Rename",newNameFor:u=>`New username for ${u}`,errTaken:"That username is already taken.",deleted:u=>`${u} deleted`,pwReset:u=>`Password reset for ${u}`,startSaved:w=>`Game now starts from week ${w}`,cacheCleared:"Pick cache cleared",savedOv:id=>`Saved ${id}`,added:u=>`Player ${u} added`,renamed:(a,b)=>`${a} → ${b} (picks moved)`,working:"Working…",tab_matches:"Matches",tab_results:"Results",tab_standings:"Standings",viewAll:"All",viewTabs:"Tabs",goals:"Goals",you:"you",none:"—",pick:"Pick"},
+  current:"This week",rename:"Rename",newNameFor:u=>`New username for ${u}`,errTaken:"That username is already taken.",deleted:u=>`${u} deleted`,pwReset:u=>`Password reset for ${u}`,startSaved:w=>`Game now starts from week ${w}`,cacheCleared:"Pick cache cleared",savedOv:id=>`Saved ${id}`,added:u=>`Player ${u} added`,renamed:(a,b)=>`${a} → ${b} (picks moved)`,working:"Working…",loadErr:"Could not load. Check your connection and refresh the page.",rTeam:"Correct by team",sortAZ:"A–Z",sortTable:"By standings",teamNote:"Correct picks out of the finished matches of each team (matches where someone picked). The best player in each row is bold.",tab_matches:"Matches",tab_results:"Results",tab_standings:"Standings",viewAll:"All",viewTabs:"Tabs",goals:"Goals",you:"you",none:"—",pick:"Pick"},
  tr:{title:"TSL Tahmin Oyunu",adminLogin:"Yönetici",logout:"Çıkış",password:"Şifre",username:"Kullanıcı adı",signIn:"Giriş yap",cancel:"Vazgeç",save:"Kaydet",
   welcome:"Tekrar hoş geldin",loginSub:"Yöneticinin verdiği hesapla giriş yap.",adminTitle:"Yönetici girişi",adminSetup:"Yönetici hesabını oluştur",adminSetupSub:"İlk giriş: şimdi seçtiğin kullanıcı adı ve şifre kaydedilir ve bundan sonra kullanılır.",
   repeatPw:"Şifre tekrar",changePw:"Şifre değiştir",newPw:"Yeni şifre",game:"Oyun",admin:"Yönetim",week:"Hafta",home:"Ev sahibi",draw:"Beraberlik",away:"Deplasman",
@@ -72,7 +72,7 @@ const TX = {
   aImport:"Excel'den tahmin aktar",aImportSub:"Tablondaki tahminleri oyuncu hesaplarına kopyalar.",
   importBtn:"Aktar",imported:n=>`${n} tahmin aktarıldı`,skip:"— atla —",refreshCache:"Oyuncu tahmin önbelleğini temizle",kickoff:"Başlama (yerel)",score:"Skor",
   setupTitle:"Az kaldı",setupText:"Firebase ayarlarını <code>index.html</code> dosyasının başına yapıştır (README.md'ye bak).",created:"Oluşturuldu",
-  current:"Bu hafta",rename:"Yeniden adlandır",newNameFor:u=>`${u} için yeni kullanıcı adı`,errTaken:"Bu kullanıcı adı zaten alınmış.",deleted:u=>`${u} silindi`,pwReset:u=>`${u} şifresi sıfırlandı`,startSaved:w=>`Oyun artık ${w}. haftadan başlıyor`,cacheCleared:"Tahmin önbelleği temizlendi",savedOv:id=>`${id} kaydedildi`,added:u=>`${u} eklendi`,renamed:(a,b)=>`${a} → ${b} (tahminler taşındı)`,working:"Çalışıyor…",tab_matches:"Maçlar",tab_results:"Sonuçlar",tab_standings:"Puan Durumu",viewAll:"Hepsi",viewTabs:"Sekmeler",goals:"Gol",you:"sen",none:"—",pick:"Tahmin"}
+  current:"Bu hafta",rename:"Yeniden adlandır",newNameFor:u=>`${u} için yeni kullanıcı adı`,errTaken:"Bu kullanıcı adı zaten alınmış.",deleted:u=>`${u} silindi`,pwReset:u=>`${u} şifresi sıfırlandı`,startSaved:w=>`Oyun artık ${w}. haftadan başlıyor`,cacheCleared:"Tahmin önbelleği temizlendi",savedOv:id=>`${id} kaydedildi`,added:u=>`${u} eklendi`,renamed:(a,b)=>`${a} → ${b} (tahminler taşındı)`,working:"Çalışıyor…",loadErr:"Yüklenemedi. Bağlantını kontrol edip sayfayı yenile.",rTeam:"Takıma göre doğru",sortAZ:"A–Z",sortTable:"Puan sırası",teamNote:"Her takımın biten maçlarından (en az bir kişinin tahmin ettiği) kaçı doğru bilindi. Satırdaki en iyi oyuncu kalın.",tab_matches:"Maçlar",tab_results:"Sonuçlar",tab_standings:"Puan Durumu",viewAll:"Hepsi",viewTabs:"Sekmeler",goals:"Gol",you:"sen",none:"—",pick:"Tahmin"}
 };
 let lang = localStorage.getItem("tsl.lang") || ((navigator.language||"").startsWith("tr") ? "tr" : "en");
 const t = (k, ...a) => { const v = TX[lang][k] ?? TX.en[k] ?? k; return typeof v === "function" ? v(...a) : v; };
@@ -234,11 +234,12 @@ async function setupAdmin(uRaw, pw) {
 async function onUser(user) {
   if (S.settingUp) return;
   if (!user) { S.me = null; if (PAGE === "game") return location.replace("index.html"); return render(); }
-  await loadCfg().catch(() => {});
-  const a = await getDoc(doc(db, "config", "admin")).catch(() => null);
+  window.__prog?.(60);
+  const [a, s] = await Promise.all([getDoc(doc(db, "config", "admin")).catch(() => null), getDoc(doc(db, "users", user.uid)).catch(() => null)]);
   let me = null;
   if (a?.exists() && a.data().uid === user.uid) me = { uid:user.uid, u:a.data().u, d:a.data().u, admin:true };
-  else { const s = await getDoc(doc(db, "users", user.uid)).catch(() => null); if (s?.exists()) me = { uid:user.uid, ...s.data() }; }
+  else if (s?.exists()) me = { uid:user.uid, ...s.data() };
+  window.__prog?.(72);
   if (!me) { setFlash(t("errRemoved")); await signOut(auth); return; }            // sign-out triggers onUser(null)
   if (PAGE === "login") return location.replace(me.admin ? "admin.html" : "game.html");
   if (PAGE === "admin" && !me.admin) {
@@ -247,9 +248,9 @@ async function onUser(user) {
     return render();                                                              // a player opened admin.html: show the admin login
   }
   S.wantAdmin = false; S.me = me;
-  buildMatches(); await loadPlayers();
+  buildMatches(); await loadPlayers(); window.__prog?.(82);
   if (me.admin) { const n = await syncMatches(false).catch(e => (console.warn(e), null)); if (n) toast(t("syncOk", n)); }
-  if (PAGE === "game") { await loadPicks(); const hp = parseHash(); S.pane = hp.pane; S.week = S.weeks.includes(hp.week) ? hp.week : activeWeek(); }
+  if (PAGE === "game") { await loadPicks(); window.__prog?.(94); const hp = parseHash(); S.pane = hp.pane; S.week = S.weeks.includes(hp.week) ? hp.week : activeWeek(); }
   render();
 }
 
@@ -270,6 +271,7 @@ function render() {
   document.querySelectorAll("[data-t]").forEach(el => el.textContent = t(el.dataset.t));
   document.title = t("title");
   renderHeader();
+  window.__bootDone?.();
   if (PAGE === "login") return renderLogin();
   if (PAGE === "admin") return S.me?.admin ? renderAdmin() : renderAdminLogin();
   renderGame();
@@ -369,9 +371,24 @@ function rankDefs() {
   return { c:[t("rCorrect"), r => r.c, r => r.x, (a, b) => b.c - a.c || b.x - a.x, t("correct"), t("odds")],
            x:[t("rOdds"), r => r.x, r => r.c, (a, b) => b.x - a.x || b.c - a.c, t("odds"), t("correct")],
            wc:[t("rWc"), r => r.wc, r => r.c, (a, b) => b.wc - a.wc || b.c - a.c, t("weeksWon"), t("correct")],
-           wo:[t("rWo"), r => r.wo, r => r.x, (a, b) => b.wo - a.wo || b.x - a.x, t("weeksWon"), t("odds")] };
+           wo:[t("rWo"), r => r.wo, r => r.x, (a, b) => b.wo - a.wo || b.x - a.x, t("weeksWon"), t("odds")],
+           t:[t("rTeam")] };
+}
+function teamTable() {
+  const T = {}; Object.keys(S.data.teams).forEach(k => T[k] = { k, n:0, c:{} });
+  for (const m of S.M) {
+    const r = res(m); if (!r || !S.players.some(p => pickOf(p.u, m.id))) continue;
+    for (const k of [m.h, m.a]) { if (!T[k]) continue; T[k].n++; for (const p of S.players) if (pickOf(p.u, m.id) === r) T[k].c[p.u] = (T[k].c[p.u] || 0) + 1; }
+  }
+  const mode = localStorage.getItem("tsl.ts") === "table" ? "table" : "az", me = S.me.u;
+  const order = mode === "table" ? leagueTable().map(x => x.k) : Object.keys(T).sort((a, b) => team(a).n.localeCompare(team(b).n, "tr"));
+  return `<div class="chead"><span class="mut" style="font-size:13px">${t("teamNote")}</span><div class="seg"><button data-act="ts" data-v="az" class="${mode === "az" ? "on" : ""}">${t("sortAZ")}</button><button data-act="ts" data-v="table" class="${mode === "table" ? "on" : ""}">${t("sortTable")}</button></div></div>
+    <div class="xscroll"><table class="tm"><tr><th>${t("team")}</th>${S.players.map(p => `<th class="${p.u === me ? "me" : ""}">${esc(p.d)}</th>`).join("")}</tr>` +
+    order.map(k => { const r = T[k], best = Math.max(0, ...S.players.map(p => r.c[p.u] || 0));
+      return `<tr><td>${esc(team(k).n)}</td>${S.players.map(p => { const c = r.c[p.u] || 0; return `<td class="${p.u === me ? "me" : ""}">${r.n ? (c === best && best > 0 ? `<b>${c}</b>` : c) + `<span class="mut">/${r.n}</span>` : `<span class="mut">–</span>`}</td>`; }).join("")}</tr>`; }).join("") + `</table></div>`;
 }
 function rankTable(k, sc) {
+  if (k === "t") return teamTable();
   const T = rankDefs()[k], me = S.me.u;
   return `<table><tr><th>#</th><th>${t("player")}</th><th>${T[4]}</th><th>${T[5]}</th></tr>` +
     rankRows([...sc].sort(T[3]), T[1]).map(({ r, rank }) => `<tr class="${r.p.u === me ? "me" : ""}"><td>${rank}</td><td>${esc(r.p.d)}</td>
@@ -392,8 +409,8 @@ function renderResults() {
   const sc = scores(), v = localStorage.getItem("tsl.rv") === "tabs" ? "tabs" : "all", D = rankDefs();
   let h = `<div class="rhead"><div class="seg"><button data-act="rv" data-v="all" class="${v === "all" ? "on" : ""}">${t("viewAll")}</button><button data-act="rv" data-v="tabs" class="${v === "tabs" ? "on" : ""}">${t("viewTabs")}</button></div></div>`;
   if (!sc.length) return h + `<p class="mut">${t("noPlayers")}</p>`;
-  if (v === "all") return h + `<div class="rgrid">${["c", "x", "wc", "wo"].map(k => `<div class="card pad"><h3>${D[k][0]}</h3>${rankTable(k, sc)}</div>`).join("")}${weekCard(sc, S.week)}</div>`;
-  return h + `<div class="rcol"><div class="card pad"><div class="tabs">${["c", "x", "wc", "wo"].map(k => `<button class="${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${D[k][0]}</button>`).join("")}</div>${rankTable(S.tab, sc)}</div>${weekCard(sc, S.week)}</div>`;
+  if (v === "all") return h + `<div class="rgrid">${["c", "x", "wc", "wo", "t"].map(k => `<div class="card pad${k === "t" ? " wide" : ""}"><h3>${D[k][0]}</h3>${rankTable(k, sc)}</div>`).join("")}${weekCard(sc, S.week)}</div>`;
+  return h + `<div class="rcol"><div class="card pad"><div class="tabs">${["c", "x", "wc", "wo", "t"].map(k => `<button class="${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${D[k][0]}</button>`).join("")}</div>${rankTable(S.tab, sc)}</div>${weekCard(sc, S.week)}</div>`;
 }
 function renderLeague() {
   return `<div class="card pad narrow"><h3>${t("leagueTab")}</h3><table><tr><th>#</th><th>${t("team")}</th><th>${t("P")}</th><th>${t("W")}</th><th>${t("D")}</th><th>${t("L")}</th><th>${t("goals")}</th><th>${t("GD")}</th><th>${t("Pts")}</th></tr>` +
@@ -514,6 +531,7 @@ document.addEventListener("click", async e => {
     else if (act === "wk") { const i = S.weeks.indexOf(S.week) + +b.dataset.d; if (S.weeks[i] != null) { setWeek(S.weeks[i]); renderGame(); } }
     else if (act === "tab") { S.tab = b.dataset.v; renderGame(); }
     else if (act === "pane") { setPane(b.dataset.v); renderGame(); }
+    else if (act === "ts") { localStorage.setItem("tsl.ts", b.dataset.v); renderGame(); }
     else if (act === "rv") { localStorage.setItem("tsl.rv", b.dataset.v); renderGame(); }
     else if (act === "pick") {
       const id = b.dataset.id, p = b.dataset.p, m = S.byId[id]; if (started(m)) return;
@@ -561,9 +579,14 @@ setInterval(() => { if (S.me && PAGE === "game" && !Object.keys(S.draft).length)
   if (FIREBASE_CONFIG.apiKey.startsWith("PASTE")) {
     $("#main").innerHTML = `<div class="card setup"><h2>${t("setupTitle")}</h2><p>${t("setupText")}</p></div>`; return;
   }
-  S.data = await (await fetch("data.json?" + Date.now())).json();
-  buildMatches();
-  app = initializeApp(FIREBASE_CONFIG); auth = getAuth(app); db = getFirestore(app);
-  await loadCfg().catch(() => {});
-  onAuthStateChanged(auth, u => onUser(u).catch(e => { console.error(e); toast(e.message); }));
+  window.__prog?.(25);
+  try {
+    S.data = await (window.__data || fetch("data.json?" + Date.now()).then(r => r.json()));   // already downloading since the page opened
+    window.__prog?.(40);
+    buildMatches();
+    app = initializeApp(FIREBASE_CONFIG); auth = getAuth(app); db = getFirestore(app);
+    await loadCfg().catch(() => {});
+    window.__prog?.(52);
+  } catch (e) { console.error(e); window.__bootFail?.(t("loadErr")); return; }
+  onAuthStateChanged(auth, u => onUser(u).catch(e => { console.error(e); window.__bootFail?.(t("loadErr")); }));
 })();
