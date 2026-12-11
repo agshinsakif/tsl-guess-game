@@ -20,6 +20,12 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 8
 .sp{flex:1}
 .btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:7px 12px}
 .btn:hover{border-color:var(--mut)}
+.btn{transition:transform .08s,opacity .15s}
+.btn:active:not(:disabled){transform:scale(.95)}
+.opt:active:not(:disabled){transform:scale(.96)}
+.btn.busy{opacity:.6;pointer-events:none}
+.btn.busy::after{content:"";width:11px;height:11px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;display:inline-block;margin-left:8px;vertical-align:-2px;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
 .btn.pri:disabled{opacity:.45;cursor:default}
 .btn.ghost{background:transparent;border-color:transparent;color:var(--mut)}
@@ -194,7 +200,7 @@ const TX = {
   aFix:"Fix results & odds",aFixSub:"Overrides beat the automatic data. Leave a box empty to use the automatic value.",aImport:"Import picks from Excel",aImportSub:"Copies the picks saved in your spreadsheet to player accounts.",
   importBtn:"Import",imported:n=>`${n} picks imported`,skip:"— skip —",refreshCache:"Clear players' pick cache",kickoff:"Kickoff (local)",score:"Score",
   setupTitle:"Almost there",setupText:"Paste your Firebase config at the top of <code>index.html</code> (see README.md).",created:"Created",
-  current:"This week",you:"you",none:"—",pick:"Pick"},
+  current:"This week",rename:"Rename",newNameFor:u=>`New username for ${u}`,errTaken:"That username is already taken.",deleted:u=>`${u} deleted`,pwReset:u=>`Password reset for ${u}`,startSaved:w=>`Game now starts from week ${w}`,cacheCleared:"Pick cache cleared",savedOv:id=>`Saved ${id}`,added:u=>`Player ${u} added`,renamed:(a,b)=>`${a} → ${b} (picks moved)`,working:"Working…",you:"you",none:"—",pick:"Pick"},
  tr:{title:"TSL Tahmin Oyunu",adminLogin:"Yönetici",logout:"Çıkış",password:"Şifre",username:"Kullanıcı adı",signIn:"Giriş yap",cancel:"Vazgeç",save:"Kaydet",
   welcome:"Tekrar hoş geldin",loginSub:"Yöneticinin verdiği hesapla giriş yap.",adminTitle:"Yönetici girişi",adminSetup:"Yönetici hesabını oluştur",adminSetupSub:"İlk giriş: şimdi seçtiğin kullanıcı adı ve şifre kaydedilir ve bundan sonra kullanılır.",
   repeatPw:"Şifre tekrar",changePw:"Şifre değiştir",newPw:"Yeni şifre",game:"Oyun",admin:"Yönetim",week:"Hafta",home:"Ev sahibi",draw:"Beraberlik",away:"Deplasman",
@@ -212,7 +218,7 @@ const TX = {
   aFix:"Sonuç ve oran düzelt",aFixSub:"Elle girilenler otomatik veriden önce gelir. Otomatik değeri kullanmak için kutuyu boş bırak.",aImport:"Excel'den tahmin aktar",aImportSub:"Tablondaki tahminleri oyuncu hesaplarına kopyalar.",
   importBtn:"Aktar",imported:n=>`${n} tahmin aktarıldı`,skip:"— atla —",refreshCache:"Oyuncu tahmin önbelleğini temizle",kickoff:"Başlama (yerel)",score:"Skor",
   setupTitle:"Az kaldı",setupText:"Firebase ayarlarını <code>index.html</code> dosyasının başına yapıştır (README.md'ye bak).",created:"Oluşturuldu",
-  current:"Bu hafta",you:"sen",none:"—",pick:"Tahmin"}
+  current:"Bu hafta",rename:"Yeniden adlandır",newNameFor:u=>`${u} için yeni kullanıcı adı`,errTaken:"Bu kullanıcı adı zaten alınmış.",deleted:u=>`${u} silindi`,pwReset:u=>`${u} şifresi sıfırlandı`,startSaved:w=>`Oyun artık ${w}. haftadan başlıyor`,cacheCleared:"Tahmin önbelleği temizlendi",savedOv:id=>`${id} kaydedildi`,added:u=>`${u} eklendi`,renamed:(a,b)=>`${a} → ${b} (tahminler taşındı)`,working:"Çalışıyor…",you:"sen",none:"—",pick:"Tahmin"}
 };
 let lang = localStorage.getItem("tsl.lang") || ((navigator.language||"").startsWith("tr") ? "tr" : "en");
 const t = (k, ...a) => { const v = TX[lang][k] ?? TX.en[k] ?? k; return typeof v === "function" ? v(...a) : v; };
@@ -410,7 +416,9 @@ function renderLogin() {
     <div class="err" id="loginErr"></div><button class="btn pri full">${t("signIn")}</button></form></div>`;
   $("#formLogin").onsubmit = async e => {
     e.preventDefault(); $("#loginErr").textContent = "";
+    const bt = e.target.querySelector("button"); if (bt.classList.contains("busy")) return; bt.classList.add("busy");
     try { await login($("#lu").value, $("#lp").value, false); } catch (er) { $("#loginErr").textContent = er.message; }
+    bt.classList.remove("busy");
   };
 }
 
@@ -505,7 +513,7 @@ function updateSavebar() {
   $("#saveInfo").textContent = t("unsaved", n);
 }
 async function confirmPicks() {
-  const btn = document.querySelector('[data-act="confirm"]'); btn.disabled = true;
+  const btn = document.querySelector('[data-act="confirm"]'); btn.disabled = true; btn.classList.add("busy");
   S.now = Date.now(); let failed = 0;
   const items = Object.entries(S.draft).filter(([id]) => !started(S.byId[id]));
   failed += Object.keys(S.draft).length - items.length;
@@ -516,7 +524,7 @@ async function confirmPicks() {
     for (const it of items) { try { const b = writeBatch(db); write(b, it); await b.commit(); apply(it); } catch { failed++; } }
   }
   function apply([id, p]) { S.picks[S.me.u] ??= {}; if (p) S.picks[S.me.u][id] = p; else delete S.picks[S.me.u][id]; }
-  S.draft = {}; btn.disabled = false; renderGame(); toast(failed ? t("errSave") : t("saved"));
+  S.draft = {}; btn.disabled = false; btn.classList.remove("busy"); renderGame(); toast(failed ? t("errSave") : t("saved"));
 }
 
 /* ---------------- admin ---------------- */
@@ -529,6 +537,7 @@ function renderAdmin() {
     <div><label>${t("password")}</label><input type="text" id="np" required minlength="6"></div><button class="btn pri">${t("add")}</button></form>
     <div class="err" id="addErr"></div>
     <div class="list">${S.players.map(p => `<div class="li"><b>${esc(p.d)}</b>
+      <button class="btn sm" data-act="renameUser" data-uid="${p.uid}">${t("rename")}</button>
       <button class="btn sm" data-act="resetPw" data-uid="${p.uid}">${t("reset")}</button>
       <button class="btn sm danger" data-act="delUser" data-uid="${p.uid}">${t("del")}</button></div>`).join("") || `<p class="mut">${t("noPlayers")}</p>`}</div></div>
   <div class="card"><h3>${t("aSeason")}</h3>
@@ -558,9 +567,11 @@ function renderAdmin() {
   $("#main").innerHTML = h;
   $("#fixWk").onchange = e => { S.fixWeek = +e.target.value; renderAdmin(); };
   $("#fAdd").onsubmit = async e => {
-    e.preventDefault(); $("#addErr").textContent = "";
-    try { await createPlayer($("#nu").value, $("#np").value); toast("✓ " + $("#nu").value); renderAdmin(); }
+    e.preventDefault(); if (S.lock) return; S.lock = true;
+    const bt = e.target.querySelector("button"); bt.classList.add("busy"); $("#addErr").textContent = "";
+    try { const n = $("#nu").value.trim(); await createPlayer(n, $("#np").value); renderAdmin(); toast(t("added", n)); }
     catch (er) { $("#addErr").textContent = er.message; }
+    finally { S.lock = false; bt.classList.remove("busy"); }
   };
 }
 let secAuth;
@@ -589,6 +600,30 @@ async function resetPlayer(p, pw) {
   b.delete(doc(db, "users", p.uid));
   await b.commit(); await loadPlayers();
 }
+async function renamePlayer(p, raw) {
+  const d = raw.trim(), u = normU(d);
+  if (!validU(u)) throw new Error(t("errUser"));
+  if (u === p.u) { await setDoc(doc(db, "users", p.uid), { d }, { merge:true }); await loadPlayers(); return; }   // only the display spelling changes
+  if (await emailFor(u)) throw new Error(t("errTaken"));
+  const nm = await getDoc(doc(db, "names", p.u));
+  const old = await getDocs(collection(db, "picks", p.u, "m"));
+  for (let i = 0; i < old.docs.length; i += 400) {                       // 1) copy picks to the new name
+    const b = writeBatch(db);
+    old.docs.slice(i, i + 400).forEach(x => b.set(doc(db, "picks", u, "m", x.id), x.data()));
+    await b.commit();
+  }
+  const b = writeBatch(db);                                              // 2) switch the account to the new name
+  b.set(doc(db, "users", p.uid), { u, d }, { merge:true });
+  b.set(doc(db, "names", u), { email: nm.data().email, uid: p.uid });
+  b.delete(doc(db, "names", p.u));
+  await b.commit();
+  for (let i = 0; i < old.docs.length; i += 400) {                       // 3) remove the old picks
+    const c = writeBatch(db);
+    old.docs.slice(i, i + 400).forEach(x => c.delete(doc(db, "picks", p.u, "m", x.id)));
+    await c.commit();
+  }
+  await bumpCache(); await loadPlayers(); await loadPicks();
+}
 async function deletePlayer(p) {
   const b = writeBatch(db); b.delete(doc(db, "users", p.uid)); b.delete(doc(db, "names", p.u)); await b.commit(); await loadPlayers();
 }
@@ -602,7 +637,7 @@ async function saveOverride(id) {
   if (Object.keys(odds).length) o.o = odds;
   if (Object.keys(o).length) await setDoc(doc(db, "overrides", id), o); else await deleteDoc(doc(db, "overrides", id));
   if (Object.keys(o).length) S.ov[id] = o; else delete S.ov[id];
-  buildMatches(); if (o.k || !S.ov[id]) await syncMatches(true); toast("✓ " + id);
+  buildMatches(); if (o.k || !S.ov[id]) await syncMatches(true); toast(t("savedOv", id));
 }
 async function importLegacy() {
   const legacy = S.data.legacy || {}; let n = 0;
@@ -619,9 +654,13 @@ async function importLegacy() {
 }
 
 /* ---------------- events ---------------- */
+const ASYNC = new Set(["confirm", "delUser", "resetPw", "renameUser", "saveSw", "sync", "bumpCache", "saveOv", "import"]);
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const act = b.dataset.act;
+  if (b.classList.contains("busy")) return;
+  const slow = ASYNC.has(act);
+  if (slow) { if (S.lock) return; S.lock = true; b.classList.add("busy"); }   // one slow action at a time, button shows a spinner
   try {
     if (act === "lang") { lang = b.dataset.v; localStorage.setItem("tsl.lang", lang); render(); }
     else if (act === "adminOpen") openAdmin();
@@ -642,14 +681,17 @@ document.addEventListener("click", async e => {
     else if (act === "confirm") await confirmPicks();
     else if (act === "pwOpen") { $("#pwErr").textContent = ""; $("#formPw").reset(); $("#dlgPw").showModal(); }
     else if (act === "pwClose") $("#dlgPw").close();
-    else if (act === "delUser") { const p = S.players.find(x => x.uid === b.dataset.uid); if (confirm(t("confirmDel", p.d))) { await deletePlayer(p); renderAdmin(); } }
-    else if (act === "resetPw") { const p = S.players.find(x => x.uid === b.dataset.uid); const pw = prompt(t("newPwFor", p.d)); if (pw) { await resetPlayer(p, pw); toast("✓ " + p.d); renderAdmin(); } }
-    else if (act === "saveSw") { const v = +$("#sw").value; await setDoc(doc(db, "config", "public"), { startWeek:v }, { merge:true }); S.cfg.startWeek = v; await loadPicks(); toast("✓"); }
+    else if (act === "delUser") { const p = S.players.find(x => x.uid === b.dataset.uid); if (confirm(t("confirmDel", p.d))) { await deletePlayer(p); renderAdmin(); toast(t("deleted", p.d)); } }
+    else if (act === "resetPw") { const p = S.players.find(x => x.uid === b.dataset.uid); const pw = prompt(t("newPwFor", p.d)); if (pw) { await resetPlayer(p, pw); renderAdmin(); toast(t("pwReset", p.d)); } }
+    else if (act === "renameUser") { const p = S.players.find(x => x.uid === b.dataset.uid), old = p.d; const nv = prompt(t("newNameFor", old), old);
+      if (nv && nv.trim() !== old) { await renamePlayer(p, nv); renderAdmin(); toast(t("renamed", old, nv.trim())); } }
+    else if (act === "saveSw") { const v = +$("#sw").value; await setDoc(doc(db, "config", "public"), { startWeek:v }, { merge:true }); S.cfg.startWeek = v; await loadPicks(); toast(t("startSaved", v)); }
     else if (act === "sync") { const n = await syncMatches(true); toast(t("syncOk", n)); }
-    else if (act === "bumpCache") { await bumpCache(); toast("✓"); }
+    else if (act === "bumpCache") { await bumpCache(); toast(t("cacheCleared")); }
     else if (act === "saveOv") await saveOverride(b.dataset.id);
     else if (act === "import") await importLegacy();
   } catch (er) { console.error(er); toast(er.code === "auth/requires-recent-login" ? t("errRecent") : (er.message || "Error")); }
+  finally { if (slow) { S.lock = false; b.classList.remove("busy"); } }
 });
 function openAdmin() {
   const setup = !S.cfg.adminSet;
@@ -661,7 +703,7 @@ function openAdmin() {
 }
 $("#formAdmin").onsubmit = async e => {
   e.preventDefault(); $("#admErr").textContent = "";
-  const u = $("#admU").value, p = $("#admP").value;
+  const u = $("#admU").value, p = $("#admP").value, bt = $("#admGo"); if (bt.classList.contains("busy")) return; bt.classList.add("busy");
   try {
     if (!S.cfg.adminSet) {
       if (p !== $("#admP2").value) throw new Error(t("errPwMatch"));
@@ -669,6 +711,7 @@ $("#formAdmin").onsubmit = async e => {
       await setupAdmin(u, p); $("#dlgAdmin").close();
     } else await login(u, p, true);
   } catch (er) { S.settingUp = false; $("#admErr").textContent = er.message; }
+  bt.classList.remove("busy");
 };
 $("#formPw").onsubmit = async e => {
   e.preventDefault(); const a = $("#pw1").value, b = $("#pw2").value;
