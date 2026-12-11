@@ -42,7 +42,7 @@ const TX = {
   repeatPw:"Repeat password",changePw:"Change password",newPw:"New password",game:"Game",admin:"Admin",week:"Week",home:"Home win",draw:"Draw",away:"Away win",
   confirm:"Confirm picks",discard:"Discard",unsaved:n=>`${n} unsaved change${n==1?"":"s"}`,saved:"Picks saved",locked:"Locked",ft:"FT",live:"Started",
   nextKick:"Next kickoff",in:"in",missing:n=>`You have not picked ${n} open match${n==1?"":"es"} this week.`,allPicked:"All open matches picked ✓",
-  standings:"Standings",gameTab:"Game",leagueTab:"Süper Lig",rCorrect:"Correct",rOdds:"Odds ×",rWc:"Weeks · correct",rWo:"Weeks · odds",
+  standings:"Standings",gameTab:"Game",leagueTab:"Süper Lig",rCorrect:"Correct picks",rOdds:"Odds product (×)",rWc:"Weeks won · correct",rWo:"Weeks won · odds",
   player:"Player",correct:"✓",odds:"Odds ×",weeksWon:"Weeks",weekScores:w=>`Week ${w} scores`,weekLive:"in progress",weekDone:"final",
   noPlayers:"No players yet.",team:"Team",P:"P",W:"W",D:"D",L:"L",GD:"GD",Pts:"Pts",
   errLogin:"Wrong username or password.",errNotAdmin:"This account is not the admin.",errRemoved:"This account was removed.",errPwMatch:"Passwords do not match.",errPwLen:"Use at least 6 characters.",
@@ -54,13 +54,13 @@ const TX = {
   aImport:"Import picks from Excel",aImportSub:"Copies the picks saved in your spreadsheet to player accounts.",
   importBtn:"Import",imported:n=>`${n} picks imported`,skip:"— skip —",refreshCache:"Clear players' pick cache",kickoff:"Kickoff (local)",score:"Score",
   setupTitle:"Almost there",setupText:"Paste your Firebase config at the top of <code>index.html</code> (see README.md).",created:"Created",
-  current:"This week",rename:"Rename",newNameFor:u=>`New username for ${u}`,errTaken:"That username is already taken.",deleted:u=>`${u} deleted`,pwReset:u=>`Password reset for ${u}`,startSaved:w=>`Game now starts from week ${w}`,cacheCleared:"Pick cache cleared",savedOv:id=>`Saved ${id}`,added:u=>`Player ${u} added`,renamed:(a,b)=>`${a} → ${b} (picks moved)`,working:"Working…",you:"you",none:"—",pick:"Pick"},
+  current:"This week",rename:"Rename",newNameFor:u=>`New username for ${u}`,errTaken:"That username is already taken.",deleted:u=>`${u} deleted`,pwReset:u=>`Password reset for ${u}`,startSaved:w=>`Game now starts from week ${w}`,cacheCleared:"Pick cache cleared",savedOv:id=>`Saved ${id}`,added:u=>`Player ${u} added`,renamed:(a,b)=>`${a} → ${b} (picks moved)`,working:"Working…",tab_matches:"Matches",tab_results:"Results",tab_standings:"Standings",viewAll:"All",viewTabs:"Tabs",goals:"Goals",you:"you",none:"—",pick:"Pick"},
  tr:{title:"TSL Tahmin Oyunu",adminLogin:"Yönetici",logout:"Çıkış",password:"Şifre",username:"Kullanıcı adı",signIn:"Giriş yap",cancel:"Vazgeç",save:"Kaydet",
   welcome:"Tekrar hoş geldin",loginSub:"Yöneticinin verdiği hesapla giriş yap.",adminTitle:"Yönetici girişi",adminSetup:"Yönetici hesabını oluştur",adminSetupSub:"İlk giriş: şimdi seçtiğin kullanıcı adı ve şifre kaydedilir ve bundan sonra kullanılır.",
   repeatPw:"Şifre tekrar",changePw:"Şifre değiştir",newPw:"Yeni şifre",game:"Oyun",admin:"Yönetim",week:"Hafta",home:"Ev sahibi",draw:"Beraberlik",away:"Deplasman",
   confirm:"Tahminleri onayla",discard:"Vazgeç",unsaved:n=>`${n} kaydedilmemiş değişiklik`,saved:"Tahminler kaydedildi",locked:"Kilitli",ft:"MS",live:"Başladı",
   nextKick:"Sıradaki maç",in:"",missing:n=>`Bu hafta ${n} açık maça tahmin yapmadın.`,allPicked:"Tüm açık maçlar tahmin edildi ✓",
-  standings:"Sıralama",gameTab:"Oyun",leagueTab:"Süper Lig",rCorrect:"Doğru",rOdds:"Oran ×",rWc:"Hafta · doğru",rWo:"Hafta · oran",
+  standings:"Sıralama",gameTab:"Oyun",leagueTab:"Süper Lig",rCorrect:"Doğru tahmin",rOdds:"Oran çarpımı (×)",rWc:"Kazanılan hafta · doğru",rWo:"Kazanılan hafta · oran",
   player:"Oyuncu",correct:"✓",odds:"Oran ×",weeksWon:"Hafta",weekScores:w=>`${w}. hafta puanları`,weekLive:"devam ediyor",weekDone:"bitti",
   noPlayers:"Henüz oyuncu yok.",team:"Takım",P:"O",W:"G",D:"B",L:"M",GD:"AV",Pts:"P",
   errLogin:"Kullanıcı adı veya şifre yanlış.",errNotAdmin:"Bu hesap yönetici değil.",errRemoved:"Bu hesap silinmiş.",errPwMatch:"Şifreler aynı değil.",errPwLen:"En az 6 karakter kullan.",
@@ -72,14 +72,14 @@ const TX = {
   aImport:"Excel'den tahmin aktar",aImportSub:"Tablondaki tahminleri oyuncu hesaplarına kopyalar.",
   importBtn:"Aktar",imported:n=>`${n} tahmin aktarıldı`,skip:"— atla —",refreshCache:"Oyuncu tahmin önbelleğini temizle",kickoff:"Başlama (yerel)",score:"Skor",
   setupTitle:"Az kaldı",setupText:"Firebase ayarlarını <code>index.html</code> dosyasının başına yapıştır (README.md'ye bak).",created:"Oluşturuldu",
-  current:"Bu hafta",rename:"Yeniden adlandır",newNameFor:u=>`${u} için yeni kullanıcı adı`,errTaken:"Bu kullanıcı adı zaten alınmış.",deleted:u=>`${u} silindi`,pwReset:u=>`${u} şifresi sıfırlandı`,startSaved:w=>`Oyun artık ${w}. haftadan başlıyor`,cacheCleared:"Tahmin önbelleği temizlendi",savedOv:id=>`${id} kaydedildi`,added:u=>`${u} eklendi`,renamed:(a,b)=>`${a} → ${b} (tahminler taşındı)`,working:"Çalışıyor…",you:"sen",none:"—",pick:"Tahmin"}
+  current:"Bu hafta",rename:"Yeniden adlandır",newNameFor:u=>`${u} için yeni kullanıcı adı`,errTaken:"Bu kullanıcı adı zaten alınmış.",deleted:u=>`${u} silindi`,pwReset:u=>`${u} şifresi sıfırlandı`,startSaved:w=>`Oyun artık ${w}. haftadan başlıyor`,cacheCleared:"Tahmin önbelleği temizlendi",savedOv:id=>`${id} kaydedildi`,added:u=>`${u} eklendi`,renamed:(a,b)=>`${a} → ${b} (tahminler taşındı)`,working:"Çalışıyor…",tab_matches:"Maçlar",tab_results:"Sonuçlar",tab_standings:"Puan Durumu",viewAll:"Hepsi",viewTabs:"Sekmeler",goals:"Gol",you:"sen",none:"—",pick:"Tahmin"}
 };
 let lang = localStorage.getItem("tsl.lang") || ((navigator.language||"").startsWith("tr") ? "tr" : "en");
 const t = (k, ...a) => { const v = TX[lang][k] ?? TX.en[k] ?? k; return typeof v === "function" ? v(...a) : v; };
 const LOC = () => lang === "tr" ? "tr-TR" : "en-GB";
 
 /* ---------------- state ---------------- */
-const S = { data:null, M:[], byId:{}, weeks:[], ov:{}, cfg:{}, me:null, players:[], picks:{}, draft:{}, week:null, view:"game", tab:"c", side:"game", now:Date.now() };
+const S = { data:null, M:[], byId:{}, weeks:[], ov:{}, cfg:{}, me:null, players:[], picks:{}, draft:{}, week:null, view:"game", tab:"c", side:"game", pane:"matches", now:Date.now() };
 let app, auth, db;
 
 /* ---------------- helpers ---------------- */
@@ -109,7 +109,15 @@ function activeWeek() {
   return S.weeks.at(-1);
 }
 const startWeek = () => S.weeks[0];   // every week counts; weeks without picks simply score 0
-function setWeek(w) { S.week = w; history.replaceState(null, "", "#" + w); }
+const PANES = ["matches", "results", "standings"];
+function parseHash() {
+  const [a, b] = location.hash.slice(1).split("/");
+  if (/^\d+$/.test(a)) return { pane:"matches", week:+a };                      // old style: game.html#15
+  return { pane: PANES.includes(a) ? a : "matches", week: +b || null };
+}
+function syncHash() { history.replaceState(null, "", "#" + S.pane + (S.pane === "standings" ? "" : "/" + S.week)); }
+function setWeek(w) { S.week = w; syncHash(); }
+function setPane(p) { S.pane = p; syncHash(); }
 
 /* ---------------- scoring ---------------- */
 function scores() {
@@ -241,7 +249,7 @@ async function onUser(user) {
   S.wantAdmin = false; S.me = me;
   buildMatches(); await loadPlayers();
   if (me.admin) { const n = await syncMatches(false).catch(e => (console.warn(e), null)); if (n) toast(t("syncOk", n)); }
-  if (PAGE === "game") { await loadPicks(); const hw = +location.hash.slice(1); S.week = S.weeks.includes(hw) ? hw : activeWeek(); }
+  if (PAGE === "game") { await loadPicks(); const hp = parseHash(); S.pane = hp.pane; S.week = S.weeks.includes(hp.week) ? hp.week : activeWeek(); }
   render();
 }
 
@@ -312,39 +320,41 @@ function optBtn(m, p, label) {
 }
 function renderGame() {
   S.now = Date.now();
-  const w = S.week, ms = weekMatches(w), sc = scores(), me = S.me;
+  const nav = `<nav class="ptabs">${PANES.map(p => `<button class="${S.pane === p ? "on" : ""}" data-act="pane" data-v="${p}">${t("tab_" + p)}</button>`).join("")}</nav>`;
+  $("#main").innerHTML = nav + (S.pane === "results" ? renderResults() : S.pane === "standings" ? renderLeague() : renderMatches());
+  $("#wkSel")?.addEventListener("change", e => { setWeek(+e.target.value); renderGame(); });
+  updateSavebar();
+}
+function renderMatches() {
+  const w = S.week, ms = weekMatches(w), me = S.me;
   const isPlayer = !me.admin || S.players.some(p => p.u === me.u);
-  // header + notices
   const open = ms.filter(m => !started(m)), next = S.M.filter(m => !started(m)).sort((a, b) => a.kt - b.kt)[0];
   const missing = isPlayer ? open.filter(m => !(m.id in S.draft ? S.draft[m.id] : pickOf(me.u, m.id))).length : 0;
-  let h = `<div class="grid"><section>
+  let h = `<section class="narrow">
    <div class="weeknav"><button class="btn" data-act="wk" data-d="-1" ${w === S.weeks[0] ? "disabled" : ""}>‹</button>
     <select id="wkSel">${S.weeks.map(x => `<option value="${x}" ${x === w ? "selected" : ""}>${t("week")} ${x}</option>`).join("")}</select>
     <button class="btn" data-act="wk" data-d="1" ${w === S.weeks.at(-1) ? "disabled" : ""}>›</button>
     ${w === activeWeek() ? `<span class="pill acc">${t("current")}</span>` : ""}<div class="sp"></div></div>`;
   if (next) h += `<div class="card notice"><span class="pill acc">${t("nextKick")}</span><b>${esc(team(next.h).n)} – ${esc(team(next.a).n)}</b><span class="mut">${t("in")} <span data-cd="${next.kt}">${cd(next.kt)}</span></span></div>`;
   if (isPlayer && open.length && !me.admin) h += `<div class="notice mut" style="padding:0 4px 4px">${missing ? "⚠️ " + t("missing", missing) : t("allPicked")}</div>`;
-  // matches by day
   let day = "";
   for (const m of ms) {
     const dl = fmtD(m.kt); if (dl !== day) { day = dl; h += `<div class="day">${esc(dl)}</div>`; }
     const st = started(m), r = res(m);
     const H = team(m.h), A = team(m.a);
+    const lab = { "1":esc(H.n), "X":t("draw"), "2":esc(A.n) };
     const others = st ? S.players.filter(p => p.u !== me.u || me.admin).map(p => {
       const pk = pickOf(p.u, m.id); if (!pk) return "";
       return `<span class="chip ${r ? (pk === r ? "ok" : "no") : ""}">${esc(p.d)} · ${pk}</span>`; }).join("") : "";
     h += `<div class="card m"><div class="m-top"><span>${fmtT(m.kt)}</span><span>${st ? (r ? `<span class="pill">${t("ft")}</span>` : `<span class="pill acc">${t("live")}</span>`) : (pickOf(me.u, m.id) ? "✓" : "")} ${st ? "🔒" : ""}</span></div>
-      <div class="teams"><span class="h"><span class="nm-long">${esc(H.n)}</span><span class="nm-short">${esc(H.c)}</span></span>
+      <div class="teams"><span class="h">${esc(H.n)}</span>
       <span class="score ${m.s ? "" : "vs"}">${m.s ? esc(m.s.replace("-", " – ")) : "vs"}</span>
-      <span class="a"><span class="nm-long">${esc(A.n)}</span><span class="nm-short">${esc(A.c)}</span></span></div>
-      ${isPlayer && !me.admin ? `<div class="opts">${optBtn(m, "1", t("home"))}${optBtn(m, "X", t("draw"))}${optBtn(m, "2", t("away"))}</div>` :
-        `<div class="opts">${["1","X","2"].map(p => `<div class="opt ${r === p ? "res" : ""}"><span>${p}</span><small>${m.o?.[p]?.toFixed(2) ?? "–"}</small></div>`).join("")}</div>`}
+      <span class="a">${esc(A.n)}</span></div>
+      ${isPlayer && !me.admin ? `<div class="opts">${optBtn(m, "1", lab["1"])}${optBtn(m, "X", lab["X"])}${optBtn(m, "2", lab["2"])}</div>` :
+        `<div class="opts">${["1","X","2"].map(p => `<div class="opt ${r === p ? "res" : ""}"><span>${lab[p]}</span><small>${m.o?.[p]?.toFixed(2) ?? "–"}</small></div>`).join("")}</div>`}
       ${others ? `<div class="others">${others}</div>` : ""}</div>`;
   }
-  h += `<p class="mut" style="font-size:13px;margin:16px 4px">${t("rules")}</p></section><aside>${renderSide(sc, w)}</aside></div>`;
-  $("#main").innerHTML = h;
-  $("#wkSel").onchange = e => { setWeek(+e.target.value); renderGame(); };
-  updateSavebar();
+  return h + `<p class="mut" style="font-size:13px;margin:16px 4px">${t("rules")}</p></section>`;
 }
 function cd(ms) {
   let s = Math.max(0, Math.round((ms - Date.now()) / 1000)); const d = Math.floor(s / 86400); s %= 86400;
@@ -355,40 +365,43 @@ function rankRows(rows, val) {
   let last, rank = 0;
   return rows.map((r, i) => { const v = val(r); if (v !== last) { rank = i + 1; last = v; } return { r, rank }; });
 }
-function renderSide(sc, w) {
-  const me = S.me.u;
-  let h = `<div class="card"><h3>${t("standings")}</h3><div class="tabs">
-    <button class="${S.side === "game" ? "on" : ""}" data-act="side" data-v="game">${t("gameTab")}</button>
-    <button class="${S.side === "league" ? "on" : ""}" data-act="side" data-v="league">${t("leagueTab")}</button></div>`;
-  if (S.side === "league") {
-    h += `<table class="lt"><tr><th>#</th><th>${t("team")}</th><th>${t("P")}</th><th>${t("W")}</th><th>${t("D")}</th><th>${t("L")}</th><th>${t("GD")}</th><th>${t("Pts")}</th></tr>` +
-      leagueTable().map((r, i) => `<tr><td>${i + 1}</td><td>${esc(team(r.k).n)}</td><td>${r.P}</td><td>${r.W}</td><td>${r.D}</td><td>${r.L}</td><td>${r.GD > 0 ? "+" : ""}${r.GD}</td><td class="big">${r.Pts}</td></tr>`).join("") + `</table></div>`;
-  } else if (!sc.length) h += `<p class="mut">${t("noPlayers")}</p></div>`;
-  else {
-    const T = { c:[t("rCorrect"), r => r.c, r => r.x, (a, b) => b.c - a.c || b.x - a.x, t("correct"), t("odds")],
-                x:[t("rOdds"), r => r.x, r => r.c, (a, b) => b.x - a.x || b.c - a.c, t("odds"), t("correct")],
-                wc:[t("rWc"), r => r.wc, r => r.c, (a, b) => b.wc - a.wc || b.c - a.c, t("weeksWon"), t("correct")],
-                wo:[t("rWo"), r => r.wo, r => r.x, (a, b) => b.wo - a.wo || b.x - a.x, t("weeksWon"), t("odds")] }[S.tab];
-    h += `<div class="tabs">${["c", "x", "wc", "wo"].map(k => `<button class="${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${{c:t("rCorrect"),x:t("rOdds"),wc:t("rWc"),wo:t("rWo")}[k]}</button>`).join("")}</div>
-      <table><tr><th>#</th><th>${t("player")}</th><th>${T[4]}</th><th>${T[5]}</th></tr>` +
-      rankRows([...sc].sort(T[3]), T[1]).map(({ r, rank }) => `<tr class="${r.p.u === me ? "me" : ""}"><td>${rank}</td><td>${esc(r.p.d)}</td>
-        <td class="big">${S.tab === "x" ? fmtX(r.x) : T[1](r)}</td><td class="mut">${S.tab === "c" || S.tab === "wo" ? fmtX(T[2](r)) : T[2](r)}</td></tr>`).join("") + `</table></div>`;
-    if (w >= startWeek()) {
-      const ms = weekMatches(w), done = ms.every(m => res(m));
-      const rows = [...sc].sort((a, b) => b.wk[w].c - a.wk[w].c || b.wk[w].x - a.wk[w].x);
-      const bc = Math.max(...sc.map(r => r.wk[w].c)), bx = Math.max(...sc.map(r => r.wk[w].x));
-      const crown = (v, b, k) => done && b > 0 && v === b && sc.filter(r => r.wk[w][k] === b).length === 1 ? ` <span class="crown">♛</span>` : "";
-      h += `<div class="card"><h3>${t("weekScores", w)} <span class="pill">${done ? t("weekDone") : t("weekLive")}</span></h3>
-        <table><tr><th>#</th><th>${t("player")}</th><th>${t("correct")}</th><th>${t("odds")}</th></tr>` +
-        rankRows(rows, r => r.wk[w].c).map(({ r, rank }) => `<tr class="${r.p.u === me ? "me" : ""}"><td>${rank}</td><td>${esc(r.p.d)}</td>
-          <td class="big">${r.wk[w].c}${crown(r.wk[w].c, bc, "c")}</td><td>${fmtX(r.wk[w].x)}${crown(r.wk[w].x, bx, "x")}</td></tr>`).join("") + `</table></div>`;
-    }
-  }
-  return h;
+function rankDefs() {
+  return { c:[t("rCorrect"), r => r.c, r => r.x, (a, b) => b.c - a.c || b.x - a.x, t("correct"), t("odds")],
+           x:[t("rOdds"), r => r.x, r => r.c, (a, b) => b.x - a.x || b.c - a.c, t("odds"), t("correct")],
+           wc:[t("rWc"), r => r.wc, r => r.c, (a, b) => b.wc - a.wc || b.c - a.c, t("weeksWon"), t("correct")],
+           wo:[t("rWo"), r => r.wo, r => r.x, (a, b) => b.wo - a.wo || b.x - a.x, t("weeksWon"), t("odds")] };
+}
+function rankTable(k, sc) {
+  const T = rankDefs()[k], me = S.me.u;
+  return `<table><tr><th>#</th><th>${t("player")}</th><th>${T[4]}</th><th>${T[5]}</th></tr>` +
+    rankRows([...sc].sort(T[3]), T[1]).map(({ r, rank }) => `<tr class="${r.p.u === me ? "me" : ""}"><td>${rank}</td><td>${esc(r.p.d)}</td>
+      <td class="big">${k === "x" ? fmtX(r.x) : T[1](r)}</td><td class="mut">${k === "c" || k === "wo" ? fmtX(T[2](r)) : T[2](r)}</td></tr>`).join("") + `</table>`;
+}
+function weekCard(sc, w) {
+  const me = S.me.u, ms = weekMatches(w), done = ms.every(m => res(m));
+  const rows = [...sc].sort((a, b) => b.wk[w].c - a.wk[w].c || b.wk[w].x - a.wk[w].x);
+  const bc = Math.max(...sc.map(r => r.wk[w].c)), bx = Math.max(...sc.map(r => r.wk[w].x));
+  const crown = (v, b, k) => done && b > 0 && v === b && sc.filter(r => r.wk[w][k] === b).length === 1 ? ` <span class="crown">♛</span>` : "";
+  return `<div class="card pad"><div class="chead"><h3>${t("weekScores", w)} <span class="pill">${done ? t("weekDone") : t("weekLive")}</span></h3>
+    <select id="wkSel">${S.weeks.map(x => `<option value="${x}" ${x === w ? "selected" : ""}>${t("week")} ${x}</option>`).join("")}</select></div>
+    <table><tr><th>#</th><th>${t("player")}</th><th>${t("correct")}</th><th>${t("odds")}</th></tr>` +
+    rankRows(rows, r => r.wk[w].c).map(({ r, rank }) => `<tr class="${r.p.u === me ? "me" : ""}"><td>${rank}</td><td>${esc(r.p.d)}</td>
+      <td class="big">${r.wk[w].c}${crown(r.wk[w].c, bc, "c")}</td><td>${fmtX(r.wk[w].x)}${crown(r.wk[w].x, bx, "x")}</td></tr>`).join("") + `</table></div>`;
+}
+function renderResults() {
+  const sc = scores(), v = localStorage.getItem("tsl.rv") === "tabs" ? "tabs" : "all", D = rankDefs();
+  let h = `<div class="rhead"><div class="seg"><button data-act="rv" data-v="all" class="${v === "all" ? "on" : ""}">${t("viewAll")}</button><button data-act="rv" data-v="tabs" class="${v === "tabs" ? "on" : ""}">${t("viewTabs")}</button></div></div>`;
+  if (!sc.length) return h + `<p class="mut">${t("noPlayers")}</p>`;
+  if (v === "all") return h + `<div class="rgrid">${["c", "x", "wc", "wo"].map(k => `<div class="card pad"><h3>${D[k][0]}</h3>${rankTable(k, sc)}</div>`).join("")}${weekCard(sc, S.week)}</div>`;
+  return h + `<div class="rcol"><div class="card pad"><div class="tabs">${["c", "x", "wc", "wo"].map(k => `<button class="${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${D[k][0]}</button>`).join("")}</div>${rankTable(S.tab, sc)}</div>${weekCard(sc, S.week)}</div>`;
+}
+function renderLeague() {
+  return `<div class="card pad narrow"><h3>${t("leagueTab")}</h3><table><tr><th>#</th><th>${t("team")}</th><th>${t("P")}</th><th>${t("W")}</th><th>${t("D")}</th><th>${t("L")}</th><th>${t("goals")}</th><th>${t("GD")}</th><th>${t("Pts")}</th></tr>` +
+    leagueTable().map((r, i) => `<tr><td>${i + 1}</td><td>${esc(team(r.k).n)}</td><td>${r.P}</td><td>${r.W}</td><td>${r.D}</td><td>${r.L}</td><td>${r.F}:${r.A}</td><td>${r.GD > 0 ? "+" : ""}${r.GD}</td><td class="big">${r.Pts}</td></tr>`).join("") + `</table></div>`;
 }
 function updateSavebar() {
   const n = Object.keys(S.draft).length;
-  $("#savebar").classList.toggle("show", n > 0);
+  $("#savebar").classList.toggle("show", n > 0 && S.pane === "matches");
   $("#saveInfo").textContent = t("unsaved", n);
 }
 async function confirmPicks() {
@@ -500,7 +513,8 @@ document.addEventListener("click", async e => {
     else if (act === "logout") { if (Object.keys(S.draft).length && !confirm(t("unsaved", Object.keys(S.draft).length) + " — " + t("logout") + "?")) return; S.draft = {}; await signOut(auth); }
     else if (act === "wk") { const i = S.weeks.indexOf(S.week) + +b.dataset.d; if (S.weeks[i] != null) { setWeek(S.weeks[i]); renderGame(); } }
     else if (act === "tab") { S.tab = b.dataset.v; renderGame(); }
-    else if (act === "side") { S.side = b.dataset.v; renderGame(); }
+    else if (act === "pane") { setPane(b.dataset.v); renderGame(); }
+    else if (act === "rv") { localStorage.setItem("tsl.rv", b.dataset.v); renderGame(); }
     else if (act === "pick") {
       const id = b.dataset.id, p = b.dataset.p, m = S.byId[id]; if (started(m)) return;
       const saved = pickOf(S.me.u, id), cur = id in S.draft ? S.draft[id] : saved;
@@ -527,10 +541,14 @@ $("#formPw").onsubmit = async e => {
   try { await updatePassword(auth.currentUser, a); $("#dlgPw").close(); toast(t("pwChanged")); }
   catch (er) { $("#pwErr").textContent = er.code === "auth/requires-recent-login" ? t("errRecent") : er.message; }
 };
+window.addEventListener("hashchange", () => {            // editing the address (#results/15) or back/forward
+  if (PAGE !== "game" || !S.me || !S.weeks.length) return;
+  const hp = parseHash(); S.pane = hp.pane; if (S.weeks.includes(hp.week)) S.week = hp.week; renderGame();
+});
 window.addEventListener("beforeunload", e => { if (Object.keys(S.draft).length) e.preventDefault(); });
 setInterval(() => {                                     // live countdown + lock matches at kickoff
   document.querySelectorAll("[data-cd]").forEach(el => el.textContent = cd(+el.dataset.cd));
-  if (S.me && PAGE === "game" && S.M.some(m => m.w === S.week && m.kt > S.now && m.kt <= Date.now())) {
+  if (S.me && PAGE === "game" && S.pane === "matches" && S.M.some(m => m.w === S.week && m.kt > S.now && m.kt <= Date.now())) {
     for (const id of Object.keys(S.draft)) if (S.byId[id].kt <= Date.now()) delete S.draft[id];
     renderGame();
   }
