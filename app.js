@@ -1,0 +1,551 @@
+/* =====================  1. YOUR FIREBASE CONFIG  =====================
+   Firebase console → Project settings → Your apps → Web app → "Config".
+   Paste the values below (these keys are safe to publish; security comes from the Firestore rules). */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDmlEEygEfhvDfJ59kMWb6j_TZKUenNmZ0",
+  authDomain: "tsl-guess-game.firebaseapp.com",
+  projectId: "tsl-guess-game",
+  storageBucket: "tsl-guess-game.firebasestorage.app",
+  messagingSenderId: "830265079163",
+  appId: "1:830265079163:web:8f773508c5d98e146ab9de"
+};
+/* ==================================================================== */
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, updatePassword } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, getDocs, setDoc, deleteDoc, collection, writeBatch, serverTimestamp, Timestamp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+const EMAIL_DOMAIN = "tsl-guess.app";      // fake e-mail domain used behind usernames
+const PAGE = document.body.dataset.page;          // "login" | "game" | "admin"
+document.body.insertAdjacentHTML("beforeend", `
+<header id="hdr"></header>
+<main id="main"><p class="mut" style="text-align:center;margin-top:80px">…</p></main>
+<div class="savebar" id="savebar"><div class="bar"><span id="saveInfo"></span><div class="sp"></div>
+  <button class="btn" data-act="discard" data-t="discard"></button><button class="btn pri" data-act="confirm" data-t="confirm"></button></div></div>
+<dialog id="dlgPw"><form class="card" method="dialog" id="formPw">
+  <h2 style="margin:0 0 4px" data-t="changePw"></h2>
+  <label data-t="newPw"></label><input type="password" id="pw1" autocomplete="new-password" required minlength="6">
+  <label data-t="repeatPw"></label><input type="password" id="pw2" autocomplete="new-password" required minlength="6">
+  <div class="err" id="pwErr"></div>
+  <div class="row" style="margin-top:6px"><button type="button" class="btn" data-act="pwClose" data-t="cancel"></button><button class="btn pri" data-t="save"></button></div>
+</form></dialog>
+<div class="toast" id="toast"></div>`);
+const $ = s => document.querySelector(s);
+const setFlash = m => sessionStorage.setItem("tsl.flash", m);
+const takeFlash = () => { const m = sessionStorage.getItem("tsl.flash") || ""; sessionStorage.removeItem("tsl.flash"); return m; };
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ---------------- texts ---------------- */
+const TX = {
+ en:{title:"TSL Guess Game",adminLogin:"Admin",logout:"Log out",password:"Password",username:"Username",signIn:"Sign in",cancel:"Cancel",save:"Save",
+  welcome:"Welcome back",loginSub:"Sign in with the account your admin gave you.",adminTitle:"Admin sign in",adminSetup:"Create the admin account",adminSetupSub:"First visit: the admin username and password you choose now are saved and used from then on.",
+  repeatPw:"Repeat password",changePw:"Change password",newPw:"New password",game:"Game",admin:"Admin",week:"Week",home:"Home win",draw:"Draw",away:"Away win",
+  confirm:"Confirm picks",discard:"Discard",unsaved:n=>`${n} unsaved change${n==1?"":"s"}`,saved:"Picks saved",locked:"Locked",ft:"FT",live:"Started",
+  nextKick:"Next kickoff",in:"in",missing:n=>`You have not picked ${n} open match${n==1?"":"es"} this week.`,allPicked:"All open matches picked ✓",
+  standings:"Standings",gameTab:"Game",leagueTab:"Süper Lig",rCorrect:"Correct",rOdds:"Odds ×",rWc:"Weeks · correct",rWo:"Weeks · odds",
+  player:"Player",correct:"✓",odds:"Odds ×",weeksWon:"Weeks",weekScores:w=>`Week ${w} scores`,weekLive:"in progress",weekDone:"final",
+  noPlayers:"No players yet.",team:"Team",P:"P",W:"W",D:"D",L:"L",GD:"GD",Pts:"Pts",
+  errLogin:"Wrong username or password.",errNotAdmin:"This account is not the admin.",errRemoved:"This account was removed.",errPwMatch:"Passwords do not match.",errPwLen:"Use at least 6 characters.",
+  errUser:"Username: 2–20 letters, digits, . _ -",errSave:"Some picks could not be saved (match already started, or admin has not synced fixtures yet).",errRecent:"For security, log out and in again, then retry.",
+  pwChanged:"Password changed",rules:"How it works: pick 1 / X / 2 for each match and press Confirm. You can change or undo a pick until kickoff. Other players' picks appear when a match starts.",
+  aPlayers:"Players",aPlayersSub:"Only you can create accounts. Players cannot sign up themselves.",add:"Add",del:"Delete",reset:"Reset password",
+  confirmDel:u=>`Delete ${u}? Their past picks stay in the database but they disappear from the standings.`,newPwFor:u=>`New password for ${u}`,
+  aSeason:"Season & data",dataUpdated:"Fixture data updated",startWeek:"Game starts from week",syncNow:"Sync kickoff times",syncOk:n=>`Synced (${n} changed)`,syncNeeded:"Kickoff times changed — syncing…",
+  aImport:"Import picks from Excel",aImportSub:"Copies the picks saved in your spreadsheet to player accounts.",
+  importBtn:"Import",imported:n=>`${n} picks imported`,skip:"— skip —",refreshCache:"Clear players' pick cache",kickoff:"Kickoff (local)",score:"Score",
+  setupTitle:"Almost there",setupText:"Paste your Firebase config at the top of <code>index.html</code> (see README.md).",created:"Created",
+  current:"This week",rename:"Rename",newNameFor:u=>`New username for ${u}`,errTaken:"That username is already taken.",deleted:u=>`${u} deleted`,pwReset:u=>`Password reset for ${u}`,startSaved:w=>`Game now starts from week ${w}`,cacheCleared:"Pick cache cleared",savedOv:id=>`Saved ${id}`,added:u=>`Player ${u} added`,renamed:(a,b)=>`${a} → ${b} (picks moved)`,working:"Working…",you:"you",none:"—",pick:"Pick"},
+ tr:{title:"TSL Tahmin Oyunu",adminLogin:"Yönetici",logout:"Çıkış",password:"Şifre",username:"Kullanıcı adı",signIn:"Giriş yap",cancel:"Vazgeç",save:"Kaydet",
+  welcome:"Tekrar hoş geldin",loginSub:"Yöneticinin verdiği hesapla giriş yap.",adminTitle:"Yönetici girişi",adminSetup:"Yönetici hesabını oluştur",adminSetupSub:"İlk giriş: şimdi seçtiğin kullanıcı adı ve şifre kaydedilir ve bundan sonra kullanılır.",
+  repeatPw:"Şifre tekrar",changePw:"Şifre değiştir",newPw:"Yeni şifre",game:"Oyun",admin:"Yönetim",week:"Hafta",home:"Ev sahibi",draw:"Beraberlik",away:"Deplasman",
+  confirm:"Tahminleri onayla",discard:"Vazgeç",unsaved:n=>`${n} kaydedilmemiş değişiklik`,saved:"Tahminler kaydedildi",locked:"Kilitli",ft:"MS",live:"Başladı",
+  nextKick:"Sıradaki maç",in:"",missing:n=>`Bu hafta ${n} açık maça tahmin yapmadın.`,allPicked:"Tüm açık maçlar tahmin edildi ✓",
+  standings:"Sıralama",gameTab:"Oyun",leagueTab:"Süper Lig",rCorrect:"Doğru",rOdds:"Oran ×",rWc:"Hafta · doğru",rWo:"Hafta · oran",
+  player:"Oyuncu",correct:"✓",odds:"Oran ×",weeksWon:"Hafta",weekScores:w=>`${w}. hafta puanları`,weekLive:"devam ediyor",weekDone:"bitti",
+  noPlayers:"Henüz oyuncu yok.",team:"Takım",P:"O",W:"G",D:"B",L:"M",GD:"AV",Pts:"P",
+  errLogin:"Kullanıcı adı veya şifre yanlış.",errNotAdmin:"Bu hesap yönetici değil.",errRemoved:"Bu hesap silinmiş.",errPwMatch:"Şifreler aynı değil.",errPwLen:"En az 6 karakter kullan.",
+  errUser:"Kullanıcı adı: 2–20 harf, rakam, . _ -",errSave:"Bazı tahminler kaydedilemedi (maç başladı ya da yönetici fikstürü henüz eşitlemedi).",errRecent:"Güvenlik için çıkış yapıp tekrar gir, sonra yeniden dene.",
+  pwChanged:"Şifre değişti",rules:"Nasıl oynanır: her maç için 1 / X / 2 seç ve Onayla'ya bas. Maç başlayana kadar tahminini değiştirebilir veya geri alabilirsin. Diğer oyuncuların tahminleri maç başlayınca görünür.",
+  aPlayers:"Oyuncular",aPlayersSub:"Hesapları sadece sen açabilirsin. Oyuncular kendileri kayıt olamaz.",add:"Ekle",del:"Sil",reset:"Şifre sıfırla",
+  confirmDel:u=>`${u} silinsin mi? Eski tahminleri veritabanında kalır ama sıralamadan çıkar.`,newPwFor:u=>`${u} için yeni şifre`,
+  aSeason:"Sezon ve veri",dataUpdated:"Fikstür verisi güncellendi",startWeek:"Oyun şu haftadan başlar",syncNow:"Maç saatlerini eşitle",syncOk:n=>`Eşitlendi (${n} değişti)`,syncNeeded:"Maç saatleri değişti — eşitleniyor…",
+  aImport:"Excel'den tahmin aktar",aImportSub:"Tablondaki tahminleri oyuncu hesaplarına kopyalar.",
+  importBtn:"Aktar",imported:n=>`${n} tahmin aktarıldı`,skip:"— atla —",refreshCache:"Oyuncu tahmin önbelleğini temizle",kickoff:"Başlama (yerel)",score:"Skor",
+  setupTitle:"Az kaldı",setupText:"Firebase ayarlarını <code>index.html</code> dosyasının başına yapıştır (README.md'ye bak).",created:"Oluşturuldu",
+  current:"Bu hafta",rename:"Yeniden adlandır",newNameFor:u=>`${u} için yeni kullanıcı adı`,errTaken:"Bu kullanıcı adı zaten alınmış.",deleted:u=>`${u} silindi`,pwReset:u=>`${u} şifresi sıfırlandı`,startSaved:w=>`Oyun artık ${w}. haftadan başlıyor`,cacheCleared:"Tahmin önbelleği temizlendi",savedOv:id=>`${id} kaydedildi`,added:u=>`${u} eklendi`,renamed:(a,b)=>`${a} → ${b} (tahminler taşındı)`,working:"Çalışıyor…",you:"sen",none:"—",pick:"Tahmin"}
+};
+let lang = localStorage.getItem("tsl.lang") || ((navigator.language||"").startsWith("tr") ? "tr" : "en");
+const t = (k, ...a) => { const v = TX[lang][k] ?? TX.en[k] ?? k; return typeof v === "function" ? v(...a) : v; };
+const LOC = () => lang === "tr" ? "tr-TR" : "en-GB";
+
+/* ---------------- state ---------------- */
+const S = { data:null, M:[], byId:{}, weeks:[], ov:{}, cfg:{}, me:null, players:[], picks:{}, draft:{}, week:null, view:"game", tab:"c", side:"game", now:Date.now() };
+let app, auth, db;
+
+/* ---------------- helpers ---------------- */
+const res = m => { if (!m.s) return null; const [h, a] = m.s.split("-").map(Number); return h > a ? "1" : h < a ? "2" : "X"; };
+const team = k => S.data.teams[k] || { n:k, c:k };
+const fmtX = x => !x ? "0" : x >= 1e12 ? x.toExponential(2) : x.toLocaleString(LOC(), { maximumFractionDigits:2 });
+const fmtT = ms => new Date(ms).toLocaleTimeString(LOC(), { hour:"2-digit", minute:"2-digit" });
+const fmtD = ms => new Date(ms).toLocaleDateString(LOC(), { weekday:"long", day:"numeric", month:"long" });
+const started = m => S.now >= m.kt;
+const normU = u => (u || "").trim().toLowerCase();
+const validU = u => /^[a-z0-9._-]{2,20}$/.test(u);
+const rnd = () => Math.random().toString(36).slice(2, 8);
+function toast(msg) { const el = $("#toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove("show"), 2600); }
+const pickOf = (u, id) => S.picks[u]?.[id] || null;
+
+function buildMatches() {
+  S.M = S.data.matches.map(m => {
+    const k = m.k;
+    return { ...m, k, kt: Date.parse(k) };
+  });
+  S.byId = Object.fromEntries(S.M.map(m => [m.id, m]));
+  S.weeks = [...new Set(S.M.map(m => m.w))].sort((a, b) => a - b);
+}
+const weekMatches = w => S.M.filter(m => m.w === w).sort((a, b) => a.kt - b.kt || a.id.localeCompare(b.id));
+function activeWeek() {
+  for (const w of S.weeks) { const ms = weekMatches(w); if (Math.max(...ms.map(m => m.kt)) + 3 * 3600e3 > S.now) return w; }
+  return S.weeks.at(-1);
+}
+const startWeek = () => S.weeks[0];   // every week counts; weeks without picks simply score 0
+function setWeek(w) { S.week = w; history.replaceState(null, "", "#" + w); }
+
+/* ---------------- scoring ---------------- */
+function scores() {
+  const sw = startWeek();
+  const rows = S.players.map(p => ({ p, c:0, x:1, anyX:false, wk:{}, wc:0, wo:0 }));
+  for (const w of S.weeks.filter(w => w >= sw)) {
+    const ms = weekMatches(w);
+    for (const r of rows) {
+      let c = 0, x = 1, any = false;
+      for (const m of ms) {
+        const rr = res(m); if (!rr) continue;
+        if (pickOf(r.p.u, m.id) === rr) { c++; const o = m.o?.[rr]; if (o) { x *= o; any = true; } }
+      }
+      r.wk[w] = { c, x: any ? x : 0 };
+      r.c += c; if (any) { r.x *= x; r.anyX = true; }
+    }
+    if (ms.every(m => res(m)) && rows.length) {           // complete week: sole leader wins it
+      for (const [key, out] of [["c", "wc"], ["x", "wo"]]) {
+        const best = Math.max(...rows.map(r => r.wk[w][key]));
+        const top = rows.filter(r => r.wk[w][key] === best);
+        if (best > 0 && top.length === 1) top[0][out]++;
+      }
+    }
+  }
+  rows.forEach(r => { if (!r.anyX) r.x = 0; });
+  return rows;
+}
+function leagueTable() {
+  const T = Object.fromEntries(Object.keys(S.data.teams).map(k => [k, { k, P:0, W:0, D:0, L:0, F:0, A:0 }]));
+  for (const m of S.M) {
+    if (!m.s) continue; const [h, a] = m.s.split("-").map(Number); const H = T[m.h], A = T[m.a]; if (!H || !A) continue;
+    H.P++; A.P++; H.F += h; H.A += a; A.F += a; A.A += h;
+    if (h > a) { H.W++; A.L++; } else if (h < a) { A.W++; H.L++; } else { H.D++; A.D++; }
+  }
+  return Object.values(T).map(r => ({ ...r, Pts: r.W * 3 + r.D, GD: r.F - r.A }))
+    .sort((a, b) => b.Pts - a.Pts || b.GD - a.GD || b.F - a.F || team(a.k).n.localeCompare(team(b.k).n, "tr"));
+}
+
+/* ---------------- firebase data ---------------- */
+async function loadCfg() { const s = await getDoc(doc(db, "config", "public")); S.cfg = s.exists() ? s.data() : {}; }
+async function loadPlayers() {
+  const qs = await getDocs(collection(db, "users"));
+  S.players = qs.docs.map(d => ({ uid:d.id, ...d.data() })).sort((a, b) => a.d.localeCompare(b.d, "tr"));
+}
+function cacheGet() {
+  try { const c = JSON.parse(localStorage.getItem("tsl.cache") || "{}"); return c.v === (S.cfg.cacheVer || 1) ? c : { v:(S.cfg.cacheVer || 1), d:{} }; }
+  catch { return { v:(S.cfg.cacheVer || 1), d:{} }; }
+}
+async function loadPicks() {
+  S.now = Date.now(); const sw = startWeek(); S.picks = {};
+  if (S.me.admin) {                                     // admin may read everything
+    await Promise.all(S.players.map(async p => {
+      const qs = await getDocs(collection(db, "picks", p.u, "m"));
+      S.picks[p.u] = Object.fromEntries(qs.docs.map(d => [d.id, d.data().p]));
+    }));
+    return;
+  }
+  const mine = await getDocs(collection(db, "picks", S.me.u, "m"));
+  S.picks[S.me.u] = Object.fromEntries(mine.docs.map(d => [d.id, d.data().p]));
+  // others: only matches that already started (picks are immutable then, so cache them on this device)
+  const cache = cacheGet(), todo = [];
+  const done = S.M.filter(m => m.w >= sw && m.kt < S.now - 60e3);
+  for (const p of S.players) {
+    if (p.u === S.me.u) continue; S.picks[p.u] = {};
+    for (const m of done) {
+      const key = p.u + "|" + m.id;
+      if (key in cache.d) { if (cache.d[key]) S.picks[p.u][m.id] = cache.d[key]; }
+      else todo.push([p.u, m.id, key]);
+    }
+  }
+  for (let i = 0; i < todo.length; i += 60) {
+    await Promise.all(todo.slice(i, i + 60).map(async ([u, id, key]) => {
+      try { const s = await getDoc(doc(db, "picks", u, "m", id)); const v = s.exists() ? s.data().p : ""; cache.d[key] = v; if (v) S.picks[u][id] = v; }
+      catch (e) { /* not revealed yet on the server: try again next time */ }
+    }));
+  }
+  try { localStorage.setItem("tsl.cache", JSON.stringify(cache)); } catch {}
+}
+function kickSig() { let h = 0; for (const m of S.M) for (const ch of m.id + m.k) h = (h * 31 + ch.charCodeAt(0)) | 0; return String(h); }
+async function syncMatches(force) {                     // admin: copy kickoff times to Firestore (used by the lock rule)
+  const sig = kickSig();
+  if (!force && S.cfg.syncSig === sig) return null;
+  const qs = await getDocs(collection(db, "matches"));
+  const have = Object.fromEntries(qs.docs.map(d => [d.id, d.data()]));
+  const ch = S.M.filter(m => !have[m.id] || have[m.id].k?.toMillis() !== m.kt || have[m.id].w !== m.w);
+  for (let i = 0; i < ch.length; i += 400) {
+    const b = writeBatch(db);
+    ch.slice(i, i + 400).forEach(m => b.set(doc(db, "matches", m.id), { k: Timestamp.fromMillis(m.kt), w: m.w }));
+    await b.commit();
+  }
+  await setDoc(doc(db, "config", "public"), { syncSig: sig }, { merge:true }); S.cfg.syncSig = sig;
+  return ch.length;
+}
+
+/* ---------------- auth ---------------- */
+async function emailFor(u) { const s = await getDoc(doc(db, "names", u)); return s.exists() ? s.data().email : null; }
+async function login(uRaw, pw, wantAdmin) {
+  const u = normU(uRaw); const email = validU(u) && await emailFor(u);
+  if (!email) throw new Error(t("errLogin"));
+  S.wantAdmin = wantAdmin;
+  try { await signInWithEmailAndPassword(auth, email, pw); } catch { throw new Error(t("errLogin")); }
+}
+async function setupAdmin(uRaw, pw) {
+  const u = normU(uRaw); if (!validU(u)) throw new Error(t("errUser"));
+  const email = `${u}.admin.${rnd()}@${EMAIL_DOMAIN}`;
+  S.settingUp = true;
+  const cred = await createUserWithEmailAndPassword(auth, email, pw);
+  const b = writeBatch(db);
+  b.set(doc(db, "config", "admin"), { uid:cred.user.uid, u });
+  b.set(doc(db, "names", u), { email, uid:cred.user.uid, admin:true });
+  b.set(doc(db, "config", "public"), { adminSet:true, cacheVer:1 }, { merge:true });
+  await b.commit(); S.settingUp = false; await onUser(cred.user);
+}
+async function onUser(user) {
+  if (S.settingUp) return;
+  if (!user) { S.me = null; if (PAGE === "game") return location.replace("index.html"); return render(); }
+  await loadCfg().catch(() => {});
+  const a = await getDoc(doc(db, "config", "admin")).catch(() => null);
+  let me = null;
+  if (a?.exists() && a.data().uid === user.uid) me = { uid:user.uid, u:a.data().u, d:a.data().u, admin:true };
+  else { const s = await getDoc(doc(db, "users", user.uid)).catch(() => null); if (s?.exists()) me = { uid:user.uid, ...s.data() }; }
+  if (!me) { setFlash(t("errRemoved")); await signOut(auth); return; }            // sign-out triggers onUser(null)
+  if (PAGE === "login") return location.replace(me.admin ? "admin.html" : "game.html");
+  if (PAGE === "admin" && !me.admin) {
+    S.me = null;
+    if (S.wantAdmin) { S.wantAdmin = false; setFlash(t("errNotAdmin")); await signOut(auth); return; }
+    return render();                                                              // a player opened admin.html: show the admin login
+  }
+  S.wantAdmin = false; S.me = me;
+  buildMatches(); await loadPlayers();
+  if (me.admin) { const n = await syncMatches(false).catch(e => (console.warn(e), null)); if (n) toast(t("syncOk", n)); }
+  if (PAGE === "game") { await loadPicks(); const hw = +location.hash.slice(1); S.week = S.weeks.includes(hw) ? hw : activeWeek(); }
+  render();
+}
+
+/* ---------------- render ---------------- */
+function renderHeader() {
+  const li = !!S.me, adm = !!S.me?.admin;
+  $("#hdr").innerHTML = `<div class="bar">
+    <a class="brand" href="${PAGE === "admin" ? "admin.html" : li ? "game.html" : "index.html"}"><div class="logo">1X2</div><span>${t("title")}</span></a><div class="sp"></div>
+    ${li ? `<span class="who">${adm ? "★ " : ""}${esc(S.me.d)}</span>` : ""}
+    ${PAGE === "login" ? `<a class="btn sm" href="admin.html">${t("adminLogin")}</a>` : ""}
+    ${PAGE === "game" && adm ? `<a class="btn sm" href="admin.html">${t("admin")}</a>` : ""}
+    ${PAGE === "admin" && adm ? `<a class="btn sm" href="game.html">${t("game")}</a>` : ""}
+    ${li ? `<button class="btn ghost sm" data-act="pwOpen">${t("password")}</button><button class="btn sm" data-act="logout">${t("logout")}</button>` : ""}
+    <div class="seg"><button data-act="lang" data-v="en" class="${lang === "en" ? "on" : ""}">EN</button><button data-act="lang" data-v="tr" class="${lang === "tr" ? "on" : ""}">TR</button></div></div>`;
+}
+function render() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-t]").forEach(el => el.textContent = t(el.dataset.t));
+  document.title = t("title");
+  renderHeader();
+  if (PAGE === "login") return renderLogin();
+  if (PAGE === "admin") return S.me?.admin ? renderAdmin() : renderAdminLogin();
+  renderGame();
+}
+function renderLogin() {
+  $("#main").innerHTML = `<div class="login"><form class="card" id="formLogin">
+    <h1>${t("welcome")}</h1><div class="mut">${t("loginSub")}</div>
+    <label>${t("username")}</label><input type="text" id="lu" autocomplete="username" autocapitalize="none" required>
+    <label>${t("password")}</label><input type="password" id="lp" autocomplete="current-password" required>
+    <div class="err" id="loginErr">${esc(takeFlash())}</div><button class="btn pri full">${t("signIn")}</button></form></div>`;
+  $("#formLogin").onsubmit = async e => {
+    e.preventDefault(); $("#loginErr").textContent = "";
+    const bt = e.target.querySelector("button"); if (bt.classList.contains("busy")) return; bt.classList.add("busy");
+    try { await login($("#lu").value, $("#lp").value, false); } catch (er) { $("#loginErr").textContent = er.message; }
+    bt.classList.remove("busy");
+  };
+}
+function renderAdminLogin() {
+  const setup = !S.cfg.adminSet;
+  $("#main").innerHTML = `<div class="login"><form class="card" id="formAdmin">
+    <h1>${setup ? t("adminSetup") : t("adminTitle")}</h1><div class="mut">${setup ? t("adminSetupSub") : ""}</div>
+    <label>${t("username")}</label><input type="text" id="admU" autocomplete="username" autocapitalize="none" required>
+    <label>${t("password")}</label><input type="password" id="admP" autocomplete="${setup ? "new-password" : "current-password"}" required>
+    ${setup ? `<label>${t("repeatPw")}</label><input type="password" id="admP2" autocomplete="new-password" required>` : ""}
+    <div class="err" id="admErr">${esc(takeFlash())}</div><button class="btn pri full" id="admGo">${setup ? t("save") : t("signIn")}</button></form></div>`;
+  $("#formAdmin").onsubmit = async e => {
+    e.preventDefault(); $("#admErr").textContent = "";
+    const u = $("#admU").value, p = $("#admP").value, bt = $("#admGo"); if (bt.classList.contains("busy")) return; bt.classList.add("busy");
+    try {
+      if (setup) {
+        if (p !== $("#admP2").value) throw new Error(t("errPwMatch"));
+        if (p.length < 6) throw new Error(t("errPwLen"));
+        await setupAdmin(u, p);
+      } else await login(u, p, true);
+    } catch (er) { S.settingUp = false; $("#admErr").textContent = er.message; }
+    bt.classList.remove("busy");
+  };
+}
+
+function optBtn(m, p, label) {
+  const mine = pickOf(S.me.u, m.id), d = m.id in S.draft ? S.draft[m.id] : mine, r = res(m), st = started(m);
+  const cls = ["opt"];
+  if (d === p) cls.push("sel");
+  if (m.id in S.draft && S.draft[m.id] !== mine && d === p) cls.push("draft");
+  if (st && r) { if (mine === p) cls.push(r === p ? "ok" : "no"); if (r === p) cls.push("res"); }
+  const o = m.o?.[p];
+  return `<button class="${cls.join(" ")}" data-act="pick" data-id="${m.id}" data-p="${p}" ${st ? "disabled" : ""}><span>${label}</span><small>${o ? o.toFixed(2) : "–"}</small></button>`;
+}
+function renderGame() {
+  S.now = Date.now();
+  const w = S.week, ms = weekMatches(w), sc = scores(), me = S.me;
+  const isPlayer = !me.admin || S.players.some(p => p.u === me.u);
+  // header + notices
+  const open = ms.filter(m => !started(m)), next = S.M.filter(m => !started(m)).sort((a, b) => a.kt - b.kt)[0];
+  const missing = isPlayer ? open.filter(m => !(m.id in S.draft ? S.draft[m.id] : pickOf(me.u, m.id))).length : 0;
+  let h = `<div class="grid"><section>
+   <div class="weeknav"><button class="btn" data-act="wk" data-d="-1" ${w === S.weeks[0] ? "disabled" : ""}>‹</button>
+    <select id="wkSel">${S.weeks.map(x => `<option value="${x}" ${x === w ? "selected" : ""}>${t("week")} ${x}</option>`).join("")}</select>
+    <button class="btn" data-act="wk" data-d="1" ${w === S.weeks.at(-1) ? "disabled" : ""}>›</button>
+    ${w === activeWeek() ? `<span class="pill acc">${t("current")}</span>` : ""}<div class="sp"></div></div>`;
+  if (next) h += `<div class="card notice"><span class="pill acc">${t("nextKick")}</span><b>${esc(team(next.h).n)} – ${esc(team(next.a).n)}</b><span class="mut">${t("in")} <span data-cd="${next.kt}">${cd(next.kt)}</span></span></div>`;
+  if (isPlayer && open.length && !me.admin) h += `<div class="notice mut" style="padding:0 4px 4px">${missing ? "⚠️ " + t("missing", missing) : t("allPicked")}</div>`;
+  // matches by day
+  let day = "";
+  for (const m of ms) {
+    const dl = fmtD(m.kt); if (dl !== day) { day = dl; h += `<div class="day">${esc(dl)}</div>`; }
+    const st = started(m), r = res(m);
+    const H = team(m.h), A = team(m.a);
+    const others = st ? S.players.filter(p => p.u !== me.u || me.admin).map(p => {
+      const pk = pickOf(p.u, m.id); if (!pk) return "";
+      return `<span class="chip ${r ? (pk === r ? "ok" : "no") : ""}">${esc(p.d)} · ${pk}</span>`; }).join("") : "";
+    h += `<div class="card m"><div class="m-top"><span>${fmtT(m.kt)}</span><span>${st ? (r ? `<span class="pill">${t("ft")}</span>` : `<span class="pill acc">${t("live")}</span>`) : (pickOf(me.u, m.id) ? "✓" : "")} ${st ? "🔒" : ""}</span></div>
+      <div class="teams"><span class="h"><span class="nm-long">${esc(H.n)}</span><span class="nm-short">${esc(H.c)}</span></span>
+      <span class="score ${m.s ? "" : "vs"}">${m.s ? esc(m.s.replace("-", " – ")) : "vs"}</span>
+      <span class="a"><span class="nm-long">${esc(A.n)}</span><span class="nm-short">${esc(A.c)}</span></span></div>
+      ${isPlayer && !me.admin ? `<div class="opts">${optBtn(m, "1", t("home"))}${optBtn(m, "X", t("draw"))}${optBtn(m, "2", t("away"))}</div>` :
+        `<div class="opts">${["1","X","2"].map(p => `<div class="opt ${r === p ? "res" : ""}"><span>${p}</span><small>${m.o?.[p]?.toFixed(2) ?? "–"}</small></div>`).join("")}</div>`}
+      ${others ? `<div class="others">${others}</div>` : ""}</div>`;
+  }
+  h += `<p class="mut" style="font-size:13px;margin:16px 4px">${t("rules")}</p></section><aside>${renderSide(sc, w)}</aside></div>`;
+  $("#main").innerHTML = h;
+  $("#wkSel").onchange = e => { setWeek(+e.target.value); renderGame(); };
+  updateSavebar();
+}
+function cd(ms) {
+  let s = Math.max(0, Math.round((ms - Date.now()) / 1000)); const d = Math.floor(s / 86400); s %= 86400;
+  const hh = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60;
+  return (d ? d + (lang === "tr" ? "g " : "d ") : "") + (d || hh ? hh + (lang === "tr" ? "s " : "h ") : "") + mm + (lang === "tr" ? "dk" : "m") + (d ? "" : " " + ss + (lang === "tr" ? "sn" : "s"));
+}
+function rankRows(rows, val) {
+  let last, rank = 0;
+  return rows.map((r, i) => { const v = val(r); if (v !== last) { rank = i + 1; last = v; } return { r, rank }; });
+}
+function renderSide(sc, w) {
+  const me = S.me.u;
+  let h = `<div class="card"><h3>${t("standings")}</h3><div class="tabs">
+    <button class="${S.side === "game" ? "on" : ""}" data-act="side" data-v="game">${t("gameTab")}</button>
+    <button class="${S.side === "league" ? "on" : ""}" data-act="side" data-v="league">${t("leagueTab")}</button></div>`;
+  if (S.side === "league") {
+    h += `<table class="lt"><tr><th>#</th><th>${t("team")}</th><th>${t("P")}</th><th>${t("W")}</th><th>${t("D")}</th><th>${t("L")}</th><th>${t("GD")}</th><th>${t("Pts")}</th></tr>` +
+      leagueTable().map((r, i) => `<tr><td>${i + 1}</td><td>${esc(team(r.k).n)}</td><td>${r.P}</td><td>${r.W}</td><td>${r.D}</td><td>${r.L}</td><td>${r.GD > 0 ? "+" : ""}${r.GD}</td><td class="big">${r.Pts}</td></tr>`).join("") + `</table></div>`;
+  } else if (!sc.length) h += `<p class="mut">${t("noPlayers")}</p></div>`;
+  else {
+    const T = { c:[t("rCorrect"), r => r.c, r => r.x, (a, b) => b.c - a.c || b.x - a.x, t("correct"), t("odds")],
+                x:[t("rOdds"), r => r.x, r => r.c, (a, b) => b.x - a.x || b.c - a.c, t("odds"), t("correct")],
+                wc:[t("rWc"), r => r.wc, r => r.c, (a, b) => b.wc - a.wc || b.c - a.c, t("weeksWon"), t("correct")],
+                wo:[t("rWo"), r => r.wo, r => r.x, (a, b) => b.wo - a.wo || b.x - a.x, t("weeksWon"), t("odds")] }[S.tab];
+    h += `<div class="tabs">${["c", "x", "wc", "wo"].map(k => `<button class="${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${{c:t("rCorrect"),x:t("rOdds"),wc:t("rWc"),wo:t("rWo")}[k]}</button>`).join("")}</div>
+      <table><tr><th>#</th><th>${t("player")}</th><th>${T[4]}</th><th>${T[5]}</th></tr>` +
+      rankRows([...sc].sort(T[3]), T[1]).map(({ r, rank }) => `<tr class="${r.p.u === me ? "me" : ""}"><td>${rank}</td><td>${esc(r.p.d)}</td>
+        <td class="big">${S.tab === "x" ? fmtX(r.x) : T[1](r)}</td><td class="mut">${S.tab === "c" || S.tab === "wo" ? fmtX(T[2](r)) : T[2](r)}</td></tr>`).join("") + `</table></div>`;
+    if (w >= startWeek()) {
+      const ms = weekMatches(w), done = ms.every(m => res(m));
+      const rows = [...sc].sort((a, b) => b.wk[w].c - a.wk[w].c || b.wk[w].x - a.wk[w].x);
+      const bc = Math.max(...sc.map(r => r.wk[w].c)), bx = Math.max(...sc.map(r => r.wk[w].x));
+      const crown = (v, b, k) => done && b > 0 && v === b && sc.filter(r => r.wk[w][k] === b).length === 1 ? ` <span class="crown">♛</span>` : "";
+      h += `<div class="card"><h3>${t("weekScores", w)} <span class="pill">${done ? t("weekDone") : t("weekLive")}</span></h3>
+        <table><tr><th>#</th><th>${t("player")}</th><th>${t("correct")}</th><th>${t("odds")}</th></tr>` +
+        rankRows(rows, r => r.wk[w].c).map(({ r, rank }) => `<tr class="${r.p.u === me ? "me" : ""}"><td>${rank}</td><td>${esc(r.p.d)}</td>
+          <td class="big">${r.wk[w].c}${crown(r.wk[w].c, bc, "c")}</td><td>${fmtX(r.wk[w].x)}${crown(r.wk[w].x, bx, "x")}</td></tr>`).join("") + `</table></div>`;
+    }
+  }
+  return h;
+}
+function updateSavebar() {
+  const n = Object.keys(S.draft).length;
+  $("#savebar").classList.toggle("show", n > 0);
+  $("#saveInfo").textContent = t("unsaved", n);
+}
+async function confirmPicks() {
+  const btn = document.querySelector('[data-act="confirm"]'); btn.disabled = true; btn.classList.add("busy");
+  S.now = Date.now(); let failed = 0;
+  const items = Object.entries(S.draft).filter(([id]) => !started(S.byId[id]));
+  failed += Object.keys(S.draft).length - items.length;
+  const ref = id => doc(db, "picks", S.me.u, "m", id);
+  const write = (b, [id, p]) => p ? b.set(ref(id), { p, t: serverTimestamp() }) : b.delete(ref(id));
+  try { const b = writeBatch(db); items.forEach(it => write(b, it)); await b.commit(); items.forEach(apply); }
+  catch {                                               // one locked match breaks the batch: retry one by one
+    for (const it of items) { try { const b = writeBatch(db); write(b, it); await b.commit(); apply(it); } catch { failed++; } }
+  }
+  function apply([id, p]) { S.picks[S.me.u] ??= {}; if (p) S.picks[S.me.u][id] = p; else delete S.picks[S.me.u][id]; }
+  S.draft = {}; btn.disabled = false; btn.classList.remove("busy"); renderGame(); toast(failed ? t("errSave") : t("saved"));
+}
+
+/* ---------------- admin ---------------- */
+function renderAdmin() {
+    const upd = new Date(S.data.updated);
+  let h = `<div class="agrid">
+  <div class="card"><h3>${t("aPlayers")}</h3><div class="mut" style="font-size:13px">${t("aPlayersSub")}</div>
+    <form class="row" id="fAdd" style="margin-top:8px"><div><label>${t("username")}</label><input type="text" id="nu" autocapitalize="none" required></div>
+    <div><label>${t("password")}</label><input type="text" id="np" required minlength="6"></div><button class="btn pri">${t("add")}</button></form>
+    <div class="err" id="addErr"></div>
+    <div class="list">${S.players.map(p => `<div class="li"><b>${esc(p.d)}</b>
+      <button class="btn sm" data-act="renameUser" data-uid="${p.uid}">${t("rename")}</button>
+      <button class="btn sm" data-act="resetPw" data-uid="${p.uid}">${t("reset")}</button>
+      <button class="btn sm danger" data-act="delUser" data-uid="${p.uid}">${t("del")}</button></div>`).join("") || `<p class="mut">${t("noPlayers")}</p>`}</div></div>
+  <div class="card"><h3>${t("aSeason")}</h3>
+    <p class="mut" style="font-size:13px;margin:4px 0">${t("dataUpdated")}: <b>${upd.toLocaleString(LOC())}</b></p>
+    <div class="row" style="margin-top:14px"><button class="btn" data-act="sync">${t("syncNow")}</button><button class="btn" data-act="bumpCache">${t("refreshCache")}</button></div></div>
+  </div>
+`;
+  $("#main").innerHTML = h;
+  $("#fAdd").onsubmit = async e => {
+    e.preventDefault(); if (S.lock) return; S.lock = true;
+    const bt = e.target.querySelector("button"); bt.classList.add("busy"); $("#addErr").textContent = "";
+    try { const n = $("#nu").value.trim(); await createPlayer(n, $("#np").value); renderAdmin(); toast(t("added", n)); }
+    catch (er) { $("#addErr").textContent = er.message; }
+    finally { S.lock = false; bt.classList.remove("busy"); }
+  };
+}
+let secAuth;
+async function newAuthUser(u, pw) {
+  if (pw.length < 6) throw new Error(t("errPwLen"));
+  secAuth ??= getAuth(initializeApp(FIREBASE_CONFIG, "secondary"));   // creating a user here keeps the admin signed in
+  const email = `${u}.${rnd()}@${EMAIL_DOMAIN}`;
+  const cred = await createUserWithEmailAndPassword(secAuth, email, pw); await signOut(secAuth);
+  return { uid:cred.user.uid, email };
+}
+async function createPlayer(dRaw, pw) {
+  const d = dRaw.trim(), u = normU(d);
+  if (!validU(u)) throw new Error(t("errUser"));
+  if (await emailFor(u)) throw new Error("“" + u + "” ✗");
+  const { uid, email } = await newAuthUser(u, pw);
+  const b = writeBatch(db);
+  b.set(doc(db, "users", uid), { u, d, c:serverTimestamp() });
+  b.set(doc(db, "names", u), { email, uid });
+  await b.commit(); await loadPlayers();
+}
+async function resetPlayer(p, pw) {
+  const { uid, email } = await newAuthUser(p.u, pw);
+  const b = writeBatch(db);
+  b.set(doc(db, "users", uid), { u:p.u, d:p.d, c:serverTimestamp() });
+  b.set(doc(db, "names", p.u), { email, uid });
+  b.delete(doc(db, "users", p.uid));
+  await b.commit(); await loadPlayers();
+}
+async function renamePlayer(p, raw) {
+  const d = raw.trim(), u = normU(d);
+  if (!validU(u)) throw new Error(t("errUser"));
+  if (u === p.u) { await setDoc(doc(db, "users", p.uid), { d }, { merge:true }); await loadPlayers(); return; }   // only the display spelling changes
+  if (await emailFor(u)) throw new Error(t("errTaken"));
+  const nm = await getDoc(doc(db, "names", p.u));
+  const old = await getDocs(collection(db, "picks", p.u, "m"));
+  for (let i = 0; i < old.docs.length; i += 400) {                       // 1) copy picks to the new name
+    const b = writeBatch(db);
+    old.docs.slice(i, i + 400).forEach(x => b.set(doc(db, "picks", u, "m", x.id), x.data()));
+    await b.commit();
+  }
+  const b = writeBatch(db);                                              // 2) switch the account to the new name
+  b.set(doc(db, "users", p.uid), { u, d }, { merge:true });
+  b.set(doc(db, "names", u), { email: nm.data().email, uid: p.uid });
+  b.delete(doc(db, "names", p.u));
+  await b.commit();
+  for (let i = 0; i < old.docs.length; i += 400) {                       // 3) remove the old picks
+    const c = writeBatch(db);
+    old.docs.slice(i, i + 400).forEach(x => c.delete(doc(db, "picks", p.u, "m", x.id)));
+    await c.commit();
+  }
+  await bumpCache(); await loadPlayers(); await loadPicks();
+}
+async function deletePlayer(p) {
+  const b = writeBatch(db); b.delete(doc(db, "users", p.uid)); b.delete(doc(db, "names", p.u)); await b.commit(); await loadPlayers();
+}
+async function bumpCache() { const v = (S.cfg.cacheVer || 1) + 1; await setDoc(doc(db, "config", "public"), { cacheVer:v }, { merge:true }); S.cfg.cacheVer = v; }
+
+/* ---------------- events ---------------- */
+const ASYNC = new Set(["confirm", "delUser", "resetPw", "renameUser", "sync", "bumpCache"]);
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const act = b.dataset.act;
+  if (b.classList.contains("busy")) return;
+  const slow = ASYNC.has(act);
+  if (slow) { if (S.lock) return; S.lock = true; b.classList.add("busy"); }   // one slow action at a time, button shows a spinner
+  try {
+    if (act === "lang") { lang = b.dataset.v; localStorage.setItem("tsl.lang", lang); render(); }
+    else if (act === "logout") { if (Object.keys(S.draft).length && !confirm(t("unsaved", Object.keys(S.draft).length) + " — " + t("logout") + "?")) return; S.draft = {}; await signOut(auth); }
+    else if (act === "wk") { const i = S.weeks.indexOf(S.week) + +b.dataset.d; if (S.weeks[i] != null) { setWeek(S.weeks[i]); renderGame(); } }
+    else if (act === "tab") { S.tab = b.dataset.v; renderGame(); }
+    else if (act === "side") { S.side = b.dataset.v; renderGame(); }
+    else if (act === "pick") {
+      const id = b.dataset.id, p = b.dataset.p, m = S.byId[id]; if (started(m)) return;
+      const saved = pickOf(S.me.u, id), cur = id in S.draft ? S.draft[id] : saved;
+      const next = cur === p ? null : p;                 // tap again = undo
+      if (next === saved) delete S.draft[id]; else S.draft[id] = next;
+      renderGame();
+    }
+    else if (act === "discard") { S.draft = {}; renderGame(); }
+    else if (act === "confirm") await confirmPicks();
+    else if (act === "pwOpen") { $("#pwErr").textContent = ""; $("#formPw").reset(); $("#dlgPw").showModal(); }
+    else if (act === "pwClose") $("#dlgPw").close();
+    else if (act === "delUser") { const p = S.players.find(x => x.uid === b.dataset.uid); if (confirm(t("confirmDel", p.d))) { await deletePlayer(p); renderAdmin(); toast(t("deleted", p.d)); } }
+    else if (act === "resetPw") { const p = S.players.find(x => x.uid === b.dataset.uid); const pw = prompt(t("newPwFor", p.d)); if (pw) { await resetPlayer(p, pw); renderAdmin(); toast(t("pwReset", p.d)); } }
+    else if (act === "renameUser") { const p = S.players.find(x => x.uid === b.dataset.uid), old = p.d; const nv = prompt(t("newNameFor", old), old);
+      if (nv && nv.trim() !== old) { await renamePlayer(p, nv); renderAdmin(); toast(t("renamed", old, nv.trim())); } }
+    else if (act === "sync") { const n = await syncMatches(true); toast(t("syncOk", n)); }
+    else if (act === "bumpCache") { await bumpCache(); toast(t("cacheCleared")); }
+  } catch (er) { console.error(er); toast(er.code === "auth/requires-recent-login" ? t("errRecent") : (er.message || "Error")); }
+  finally { if (slow) { S.lock = false; b.classList.remove("busy"); } }
+});
+$("#formPw").onsubmit = async e => {
+  e.preventDefault(); const a = $("#pw1").value, b = $("#pw2").value;
+  if (a !== b) return $("#pwErr").textContent = t("errPwMatch");
+  try { await updatePassword(auth.currentUser, a); $("#dlgPw").close(); toast(t("pwChanged")); }
+  catch (er) { $("#pwErr").textContent = er.code === "auth/requires-recent-login" ? t("errRecent") : er.message; }
+};
+window.addEventListener("beforeunload", e => { if (Object.keys(S.draft).length) e.preventDefault(); });
+setInterval(() => {                                     // live countdown + lock matches at kickoff
+  document.querySelectorAll("[data-cd]").forEach(el => el.textContent = cd(+el.dataset.cd));
+  if (S.me && PAGE === "game" && S.M.some(m => m.w === S.week && m.kt > S.now && m.kt <= Date.now())) {
+    for (const id of Object.keys(S.draft)) if (S.byId[id].kt <= Date.now()) delete S.draft[id];
+    renderGame();
+  }
+}, 1000);
+setInterval(() => { if (S.me && PAGE === "game" && !Object.keys(S.draft).length) loadPicks().then(renderGame); }, 5 * 60e3);
+
+/* ---------------- boot ---------------- */
+(async function boot() {
+  renderHeader();
+  if (FIREBASE_CONFIG.apiKey.startsWith("PASTE")) {
+    $("#main").innerHTML = `<div class="card setup"><h2>${t("setupTitle")}</h2><p>${t("setupText")}</p></div>`; return;
+  }
+  S.data = await (await fetch("data.json?" + Date.now())).json();
+  buildMatches();
+  app = initializeApp(FIREBASE_CONFIG); auth = getAuth(app); db = getFirestore(app);
+  await loadCfg().catch(() => {});
+  onAuthStateChanged(auth, u => onUser(u).catch(e => { console.error(e); toast(e.message); }));
+})();
