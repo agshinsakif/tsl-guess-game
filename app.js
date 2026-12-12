@@ -340,8 +340,9 @@ async function onUser(user) {
 /* ---------------- render ---------------- */
 function renderHeader() {
   const li = !!S.me, adm = !!S.me?.admin;
-  $("#hdr").innerHTML = `${li ? `<div class="whorow"><div class="whowrap"><button class="who" data-act="whoMenu" aria-haspopup="true">${adm ? "★ " : ""}${esc(S.me.d)} <i>▾</i></button><div class="umenu hidden" id="umenu"><button data-act="pwOpen">${t("changePw")}</button></div></div></div>` : ""}<div class="bar">
-    <a class="brand" href="${PAGE === "admin" ? "admin.html" : li ? "game.html" : "index.html"}"><img class="logo" src="logos/league.png" alt=""><span>${t("title")}</span></a><div class="sp"></div>
+  const brand = `<a class="brand" href="${PAGE === "admin" ? "admin.html" : li ? "game.html" : "index.html"}"><img class="logo" src="logos/league.png" alt=""><span>${t("title")}</span></a>`;
+  $("#hdr").innerHTML = `${li ? `<div class="whorow">${brand}</div>` : ""}<div class="bar">
+    ${li ? `<div class="whowrap"><button class="who" data-act="whoMenu" aria-haspopup="true">${adm ? "★ " : ""}${esc(S.me.d)} <i>▾</i></button><div class="umenu hidden" id="umenu"><button data-act="pwOpen">${t("changePw")}</button></div></div>` : brand}<div class="sp"></div>
     ${PAGE === "login" ? `<a class="btn sm" href="admin.html">${t("adminLogin")}</a>` : ""}
     ${PAGE === "game" && adm ? `<a class="btn sm" href="admin.html">${t("admin")}</a>` : ""}
     ${PAGE === "admin" && adm ? `<a class="btn sm" href="game.html">${t("game")}</a>` : ""}
@@ -393,6 +394,7 @@ function renderAdminLogin() {
   };
 }
 
+const fz = n => n.length >= 17 ? "fz1" : n.length >= 13 ? "fz2" : "";
 function optBtn(m, p, label) {
   const mine = pickOf(S.me.u, m.id), d = m.id in S.draft ? S.draft[m.id] : mine, r = res(m), st = started(m);
   const cls = ["opt"];
@@ -401,12 +403,13 @@ function optBtn(m, p, label) {
   const L = lres(m);
   if (L && L.r) { const pre = L.live ? "l" : ""; if (mine === p) cls.push(pre + (L.r === p ? "ok" : "no")); if (L.r === p) cls.push(pre + "res"); }
   const o = m.o?.[p];
-  return `<button class="${cls.join(" ")}" data-act="pick" data-id="${m.id}" data-p="${p}" ${st ? "disabled" : ""}><span>${label}</span><small>${o ? o.toFixed(2) : "–"}</small></button>`;
+  return `<button class="${cls.join(" ")}" data-act="pick" data-id="${m.id}" data-p="${p}" ${st ? "disabled" : ""}><span class="${fz(label)}">${label}</span><small>${o ? o.toFixed(2) : "–"}</small></button>`;
 }
+const paneHtml = p => p === "results" ? renderResults() : p === "standings" ? renderLeague() : renderMatches();
 function renderGame() {
   S.now = Date.now();
   const nav = `<nav class="ptabs">${PANES.map(p => `<button class="${S.pane === p ? "on" : ""}" data-act="pane" data-v="${p}">${t("tab_" + p)}</button>`).join("")}</nav>`;
-  $("#main").innerHTML = nav + (S.pane === "results" ? renderResults() : S.pane === "standings" ? renderLeague() : renderMatches());
+  $("#main").innerHTML = nav + `<div class="panes" id="panes"><div class="pane" id="pane">${paneHtml(S.pane)}</div></div>`;
   $("#wkSel")?.addEventListener("change", e => { setWeek(+e.target.value); renderGame(); });
   updateSavebar();
 }
@@ -433,9 +436,9 @@ function renderMatches() {
       const L = lres(m), pre = L?.live ? "l" : "";
       return `<span class="chip ${L?.r ? pre + (pk === L.r ? "ok" : "no") : ""}">${esc(p.d)} · ${pk}</span>`; }).join("") : "";
     h += `<div class="card m"><div class="m-top"><span>${fmtT(m.kt)}</span><span>${statusPill(m)} ${st ? "🔒" : (pickOf(me.u, m.id) ? "✓" : "")}</span></div>
-      <div class="teams"><span class="h"><span>${esc(H.n)}</span>${badge(m.h)}</span>
+      <div class="teams"><span class="h"><span class="${fz(H.n)}">${esc(H.n)}</span>${badge(m.h)}</span>
       <span class="score ${shown ? "" : "vs"} ${lv && !lv.fin ? "lv" : ""}">${shown ? esc(shown.replace("-", " – ")) : "vs"}</span>
-      <span class="a">${badge(m.a)}<span>${esc(A.n)}</span></span></div>
+      <span class="a">${badge(m.a)}<span class="${fz(A.n)}">${esc(A.n)}</span></span></div>
       ${isPlayer && !me.admin ? `<div class="opts">${optBtn(m, "1", lab["1"])}${optBtn(m, "X", lab["X"])}${optBtn(m, "2", lab["2"])}</div>` :
         `<div class="opts">${["1","X","2"].map(p => `<div class="opt ${lres(m)?.r === p ? (lres(m).live ? "lres" : "res") : ""}"><span>${lab[p]}</span><small>${m.o?.[p]?.toFixed(2) ?? "–"}</small></div>`).join("")}</div>`}
       ${others ? `<div class="others">${others}</div>` : ""}</div>`;
@@ -715,18 +718,43 @@ setInterval(() => { if (S.me && PAGE === "game" && !document.hidden) pollLive();
 
 /* no pinch-zoom (iOS ignores user-scalable) */
 ["gesturestart","gesturechange","gestureend"].forEach(ev => document.addEventListener(ev, e => e.preventDefault()));
-/* swipe right-to-left / left-to-right between the 3 tabs */
+/* swipe between the 3 tabs: the next tab slides in under your finger */
 if (PAGE === "game") {
-  let sx = null, sy = 0, st = 0;
+  let g = null, busy = false;
+  const GAP = 16;
+  const clearAdj = () => { g?.adj?.remove(); if (g) g.adj = null; };
   addEventListener("touchstart", e => {
-    const xs = e.target.closest(".xscroll");
-    sx = (e.touches.length === 1 && !e.target.closest("select,input,textarea,dialog,.savebar,.umenu") && !(xs && xs.scrollWidth > xs.clientWidth + 2)) ? e.touches[0].clientX : null;
-    sy = e.touches[0].clientY; st = Date.now();
+    g = null; if (busy || e.touches.length !== 1 || !$("#pane")) return;
+    if (e.target.closest("select,input,textarea,dialog,.savebar,.umenu")) return;
+    const xs = e.target.closest(".xscroll"); if (xs && xs.scrollWidth > xs.clientWidth + 2) return;
+    g = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), mode: null, adj: null, dir: 0, dx: 0 };
   }, { passive:true });
-  addEventListener("touchend", e => {
-    if (sx == null) return; const t0 = e.changedTouches[0], dx = t0.clientX - sx, dy = t0.clientY - sy; sx = null;
-    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6 || Date.now() - st > 800) return;
-    const i = PANES.indexOf(S.pane) + (dx < 0 ? 1 : -1);
-    if (PANES[i]) { setPane(PANES[i]); renderGame(); scrollTo(0, 0); }
+  addEventListener("touchmove", e => {
+    if (!g || g.mode === "v") return;
+    const t0 = e.touches[0], dx = t0.clientX - g.x, dy = t0.clientY - g.y;
+    if (!g.mode) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; g.mode = Math.abs(dx) > Math.abs(dy) * 1.3 ? "h" : "v"; if (g.mode === "v") return; $("#panes").classList.add("dragging"); }
+    const pn = $("#pane"), W = $("#panes").clientWidth, dir = dx < 0 ? 1 : -1;
+    if (dir !== g.dir) { clearAdj(); g.dir = dir; const np = PANES[PANES.indexOf(S.pane) + dir];
+      if (np) { const d = document.createElement("div"); d.className = "pane adj"; d.innerHTML = paneHtml(np); $("#panes").appendChild(d); g.adj = d; } }
+    g.dx = dx; const tx = g.adj ? dx : dx * 0.25;
+    pn.style.transform = `translateX(${tx}px)`;
+    if (g.adj) g.adj.style.transform = `translateX(${dir * (W + GAP) + tx}px)`;
   }, { passive:true });
+  const end = () => {
+    if (!g || g.mode !== "h") { g = null; return; }
+    const st = g, pn = $("#pane"), box = $("#panes"), W = box.clientWidth, dx = st.dx;
+    const fast = Math.abs(dx) / Math.max(1, Date.now() - st.t) > 0.5 && Math.abs(dx) > 40;
+    const commit = !!st.adj && (Math.abs(dx) > W * 0.3 || fast);
+    busy = true; g = null;
+    const tr = "transform .24s ease-out"; pn.style.transition = tr; if (st.adj) st.adj.style.transition = tr;
+    pn.style.transform = `translateX(${commit ? -st.dir * (W + GAP) : 0}px)`;
+    if (st.adj) st.adj.style.transform = `translateX(${commit ? 0 : st.dir * (W + GAP)}px)`;
+    setTimeout(() => {
+      busy = false;
+      if (commit) { setPane(PANES[PANES.indexOf(S.pane) + st.dir]); renderGame(); scrollTo(0, 0); }
+      else { st.adj?.remove(); pn.style.transition = ""; pn.style.transform = ""; box.classList.remove("dragging"); }
+    }, 250);
+  };
+  addEventListener("touchend", end, { passive:true });
+  addEventListener("touchcancel", end, { passive:true });
 }
