@@ -16,7 +16,7 @@ jobs:
   update:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Fetch and merge data
         run: |
@@ -123,12 +123,21 @@ jobs:
                   hit = {k for al, k in ALIAS.items() if len(n) == 6 and al.startswith(n)}
                   if len(hit) == 1: return hit.pop()
               return None
-          try:
-              d0 = (now - datetime.timedelta(days=10)).strftime("%Y%m%d"); d1 = (now + datetime.timedelta(days=1)).strftime("%Y%m%d")
-              ev = json.loads(get(f"{ESPN}?dates={d0}-{d1}&limit=200")).get("events", []); added = 0
+          def am2dec(v):                           # American odds (+150 / -120) -> decimal (2.50 / 1.83)
+              try: v = float(str(v).replace("+", ""))
+              except Exception: return None
+              if v == 0: return None
+              return round(1 + (v / 100 if v > 0 else 100 / -v), 2)
+          added = fin = espn_odds = bad = 0
+          for dd in range(-4, 8):                  # one request per day: 4 days back, today, 7 days ahead
+              day = (now + datetime.timedelta(days=dd)).strftime("%Y%m%d")
+              try:
+                  ev = json.loads(get(f"{ESPN}?dates={day}")).get("events", [])
+              except Exception as e:
+                  bad += 1; print(f"  espn {day} failed:", e); continue
               for e in ev:
                   c = e["competitions"][0]
-                  if c.get("status", e.get("status", {})).get("type", {}).get("state") != "post": continue
+                  state = c.get("status", e.get("status", {})).get("type", {}).get("state")
                   side = {}
                   for t in c["competitors"]:
                       tm = t.get("team", {})
@@ -137,12 +146,15 @@ jobs:
                   if not h or not a:
                       print("  espn unknown team:", [t.get("team", {}).get("displayName") for t in c["competitors"]]); continue
                   m = M.get(f"{h}-{a}")
-                  if m and hs is not None and as_ is not None:
-                      sc = f"{int(float(hs))}-{int(float(as_))}"
+                  if not m: continue
+                  if state == "post" and hs is not None and as_ is not None:
+                      fin += 1; sc = f"{int(float(hs))}-{int(float(as_))}"
                       if m.get("s") != sc: m["s"] = sc; added += 1
-              print(f"espn ok, finished matches: {sum(1 for e in ev if e['competitions'][0].get('status', e.get('status', {})).get('type', {}).get('state') == 'post')}, scores added or changed: {added}")
-          except Exception as e:
-              print("espn failed:", e)
+                  if state == "pre" and kt(m) > now and c.get("odds"):
+                      o = c["odds"][0]
+                      d = [am2dec((o.get("homeTeamOdds") or {}).get("moneyLine")), am2dec((o.get("drawOdds") or {}).get("moneyLine")), am2dec((o.get("awayTeamOdds") or {}).get("moneyLine"))]
+                      if all(d): m["o"] = {"1": d[0], "X": d[1], "2": d[2]}; espn_odds += 1
+          print(f"espn {'ok' if bad < 12 else 'failed'}: finished matches {fin}, scores added or changed {added}, odds found {espn_odds}")
 
           # 3) odds for upcoming matches (FootyStats); odds freeze once a match has started
           try:
