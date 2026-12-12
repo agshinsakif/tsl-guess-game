@@ -157,7 +157,8 @@ a.btn{text-decoration:none;display:inline-block;color:inherit}
 
 .score.lv{background:var(--ylws);color:var(--ylw);font-weight:700}
 .livep{display:inline-flex;align-items:center;gap:6px}
-.livep i{width:7px;height:7px;border-radius:50%;background:var(--acc);animation:blink 1.2s infinite}
+.pill.livep{background:var(--ylws);color:var(--ylw)}
+.livep i{width:7px;height:7px;border-radius:50%;background:var(--ylw);animation:blink 1.2s infinite}
 @keyframes blink{50%{opacity:.2}}
 
 :root{--ylw:#a16207;--ylws:#fef3c7;--pnk:#be185d;--pnks:#fce7f3}
