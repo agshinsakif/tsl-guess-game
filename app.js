@@ -37,7 +37,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 
 /* ---------------- texts ---------------- */
 const TX = {
- en:{title:"Süper Lig Predictor",changePw:"Change password",adminLogin:"Admin",logout:"Log out",password:"Password",username:"Username",signIn:"Sign in",cancel:"Cancel",save:"Save",
+ en:{title:"Süper Lig Predictor",changePw:"Change password",overall:"Overall",weeksCol:"Weeks won",logCol:"Log",logNote:"Weeks won = weeks where you had the most correct picks alone. Log = log of the odds product, base = number of correct picks.",adminLogin:"Admin",logout:"Log out",password:"Password",username:"Username",signIn:"Sign in",cancel:"Cancel",save:"Save",
   welcome:"Welcome back",loginSub:"Sign in with the account your admin gave you.",adminTitle:"Admin sign in",adminSetup:"Create the admin account",adminSetupSub:"First visit: the admin username and password you choose now are saved and used from then on.",
   repeatPw:"Repeat password",changePw:"Change password",newPw:"New password",game:"Game",admin:"Admin",week:"Week",home:"Home win",draw:"Draw",away:"Away win",
   confirm:"Confirm picks",discard:"Discard",unsaved:n=>`${n} unsaved change${n==1?"":"s"}`,saved:"Picks saved",locked:"Locked",ft:"FT",live:"Live",checking:"Checking…",pending:"Result pending",pullGo:"Release to refresh",refreshed:"Updated",ht:"HT",startsIn:s=>`Starts in ${s}`,liveNote:"Yellow numbers include live matches. The other rankings count a match only after its final score is saved.",
@@ -55,7 +55,7 @@ const TX = {
   importBtn:"Import",imported:n=>`${n} picks imported`,skip:"— skip —",refreshCache:"Clear players' pick cache",kickoff:"Kickoff (local)",score:"Score",
   setupTitle:"Almost there",setupText:"Paste your Firebase config at the top of <code>index.html</code> (see README.md).",created:"Created",
   current:"This week",rename:"Rename",newNameFor:u=>`New username for ${u}`,errTaken:"That username is already taken.",deleted:u=>`${u} deleted`,pwReset:u=>`Password reset for ${u}`,startSaved:w=>`Game now starts from week ${w}`,cacheCleared:"Pick cache cleared",savedOv:id=>`Saved ${id}`,added:u=>`Player ${u} added`,renamed:(a,b)=>`${a} → ${b} (picks moved)`,working:"Working…",loadErr:"Could not load. Check your connection and refresh the page.",rTeam:"Correct by team",sortAZ:"A–Z",sortTable:"By standings",teamNote:"Correct picks out of the finished matches of each team (matches where someone picked). The best player in each row is bold.",tab_matches:"Matches",tab_results:"Results",tab_standings:"Standings",viewAll:"All",viewTabs:"Tabs",goals:"Goals",you:"you",none:"—",pick:"Pick"},
- tr:{title:"Süper Lig Predictor",changePw:"Şifre değiştir",adminLogin:"Yönetici",logout:"Çıkış",password:"Şifre",username:"Kullanıcı adı",signIn:"Giriş yap",cancel:"Vazgeç",save:"Kaydet",
+ tr:{title:"Süper Lig Predictor",changePw:"Şifre değiştir",overall:"Genel",weeksCol:"Kazanılan hafta",logCol:"Log",logNote:"Kazanılan hafta = tek başına en çok doğru tahmini yaptığın haftalar. Log = oran çarpımının logaritması, taban = doğru tahmin sayısı.",adminLogin:"Yönetici",logout:"Çıkış",password:"Şifre",username:"Kullanıcı adı",signIn:"Giriş yap",cancel:"Vazgeç",save:"Kaydet",
   welcome:"Tekrar hoş geldin",loginSub:"Yöneticinin verdiği hesapla giriş yap.",adminTitle:"Yönetici girişi",adminSetup:"Yönetici hesabını oluştur",adminSetupSub:"İlk giriş: şimdi seçtiğin kullanıcı adı ve şifre kaydedilir ve bundan sonra kullanılır.",
   repeatPw:"Şifre tekrar",changePw:"Şifre değiştir",newPw:"Yeni şifre",game:"Oyun",admin:"Yönetim",week:"Hafta",home:"Ev sahibi",draw:"Beraberlik",away:"Deplasman",
   confirm:"Tahminleri onayla",discard:"Vazgeç",unsaved:n=>`${n} kaydedilmemiş değişiklik`,saved:"Tahminler kaydedildi",locked:"Kilitli",ft:"MS",live:"Canlı",checking:"Kontrol ediliyor…",pending:"Sonuç bekleniyor",pullGo:"Yenilemek için bırak",refreshed:"Güncellendi",ht:"İY",startsIn:s=>`${s} sonra başlıyor`,liveNote:"Sarı sayılar canlı maçları da içerir. Diğer sıralamalar maçı ancak sonucu kaydedilince sayar.",
@@ -485,27 +485,40 @@ function weekLive(u, w, base) {                          // extra correct picks 
   for (const m of weekMatches(w)) { const L = lres(m); if (!L?.prov || !L.r) continue; const pk = pickOf(u, m.id); if (pk && pk === L.r) { n++; x *= m.o?.[pk] || 1; } }
   return n ? { n, x } : null;
 }
+const logv = (c, x) => c > 1 && x > 1 ? Math.log(x) / Math.log(c) : null;       // log base (correct picks) of the odds product
+const fmtL = v => v == null ? "–" : v.toLocaleString(LOC(), { minimumFractionDigits:2, maximumFractionDigits:2 });
+S.sort = S.sort || { r:"c", w:"c" };
+function sortRows(rows, k) {                              // always: best on top (player: A–Z)
+  const num = (a, b, f) => (f(b) ?? -1) - (f(a) ?? -1);
+  const by = { p:(a, b) => a.p.d.localeCompare(b.p.d, "tr"), w:(a, b) => num(a, b, r => r.w), l:(a, b) => num(a, b, r => r.l), c:(a, b) => num(a, b, r => r.c), x:(a, b) => num(a, b, r => r.x) };
+  return [...rows].sort((a, b) => by[k](a, b) || by.c(a, b) || by.x(a, b) || by.p(a, b));
+}
+function sortHead(grp, k) {
+  const on = S.sort[grp] === k, lab = { p:t("player"), w:t("weeksCol"), l:t("logCol"), c:t("correct"), x:t("odds") }[k];
+  return `<th class="${on ? "son" : ""}"><button class="sh" data-act="srt" data-g="${grp}" data-k="${k}">${lab} <i class="ar">↑</i></button></th>`;
+}
+function statTable(grp, rows, cell) {                     // rows: {p,c,x,l,live?}
+  const me = S.me.u;
+  return `<table class="st"><tr>${["p", "w", "l", "c", "x"].map(k => sortHead(grp, k)).join("")}</tr>` +
+    sortRows(rows, S.sort[grp]).map(r => `<tr class="${r.p.u === me ? "me" : ""}"><td>${esc(r.p.d)}</td>${cell(r)}</tr>`).join("") + `</table>`;
+}
 function weekCard(sc, w) {
-  const me = S.me.u, ms = weekMatches(w), done = ms.every(m => res(m));
-  const tot = r => { const L = weekLive(r.p.u, w, r.wk[w].x); return { c:r.wk[w].c + (L ? L.n : 0), x:L ? L.x : r.wk[w].x, live:!!L }; };   // saved + live (yellow) scores
-  const T = new Map(sc.map(r => [r, tot(r)]));
-  const rows = [...sc].sort((a, b) => T.get(b).c - T.get(a).c || T.get(b).x - T.get(a).x);
+  const ms = weekMatches(w), done = ms.every(m => res(m));
+  const rows = sc.map(r => { const L = weekLive(r.p.u, w, r.wk[w].x), c = r.wk[w].c + (L ? L.n : 0), x = L ? L.x : r.wk[w].x; return { p:r.p, c, x, l:logv(c, x), w:r.wc, live:!!L, sc:r }; });   // saved + live (yellow) scores
   const bc = Math.max(...sc.map(r => r.wk[w].c)), bx = Math.max(...sc.map(r => r.wk[w].x));
   const crown = (v, b, k) => done && b > 0 && v === b && sc.filter(r => r.wk[w][k] === b).length === 1 ? ` <span class="crown">♛</span>` : "";
   return `<div class="card pad"><div class="chead"><h3>${t("weekScores", w)} <span class="pill">${done ? t("weekDone") : t("weekLive")}</span></h3>
-    <select id="wkSel">${S.weeks.map(x => `<option value="${x}" ${x === w ? "selected" : ""}>${t("week")} ${x}</option>`).join("")}</select></div>
-    <table><tr><th>#</th><th>${t("player")}</th><th>${t("correct")}</th><th>${t("odds")}</th></tr>` +
-    rankRows(rows, r => T.get(r).c).map(({ r, rank }) => { const v = T.get(r);
-      return `<tr class="${r.p.u === me ? "me" : ""}"><td>${rank}</td><td>${esc(r.p.d)}</td>
-      <td class="big ${v.live ? "lvtot" : ""}">${v.c}${crown(r.wk[w].c, bc, "c")}</td><td class="${v.live ? "lvtot" : ""}">${fmtX(v.x)}${crown(r.wk[w].x, bx, "x")}</td></tr>`; }).join("") +
-    `</table></div>`;
+    <select id="wkSel">${S.weeks.map(x => `<option value="${x}" ${x === w ? "selected" : ""}>${t("week")} ${x}</option>`).join("")}</select></div>` +
+    statTable("w", rows, r => { const lv = r.live ? "lvtot" : "";
+      return `<td class="wcol">${r.w}</td><td class="${lv}">${fmtL(r.l)}</td><td class="big ${lv}">${r.c}${crown(r.sc.wk[w].c, bc, "c")}</td><td class="${lv}">${fmtX(r.x)}${crown(r.sc.wk[w].x, bx, "x")}</td>`; }) + `</div>`;
 }
 function renderResults() {
-  const sc = scores(), v = localStorage.getItem("tsl.rv") === "tabs" ? "tabs" : "all", D = rankDefs();
-  let h = `<div class="rhead"><div class="seg"><button data-act="rv" data-v="all" class="${v === "all" ? "on" : ""}">${t("viewAll")}</button><button data-act="rv" data-v="tabs" class="${v === "tabs" ? "on" : ""}">${t("viewTabs")}</button></div></div>`;
-  if (!sc.length) return h + `<p class="mut">${t("noPlayers")}</p>`;
-  if (v === "all") return h + `<div class="rgrid">${weekCard(sc, S.week)}${["c", "x", "wc", "wo", "t"].map(k => `<div class="card pad${k === "t" ? " wide" : ""}"><h3>${D[k][0]}</h3>${rankTable(k, sc)}</div>`).join("")}</div>`;
-  return h + `<div class="rcol">${weekCard(sc, S.week)}<div class="card pad"><div class="tabs">${["c", "x", "wc", "wo", "t"].map(k => `<button class="${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${D[k][0]}</button>`).join("")}</div>${rankTable(S.tab, sc)}</div></div>`;
+  const sc = scores();
+  if (!sc.length) return `<p class="mut">${t("noPlayers")}</p>`;
+  const rows = sc.map(r => ({ p:r.p, c:r.c, x:r.x, w:r.wc, l:logv(r.c, r.x) }));
+  return `<div class="rcol">${weekCard(sc, S.week)}
+    <div class="card pad"><h3>${t("overall")}</h3>${statTable("r", rows, r => `<td class="wcol">${r.w}</td><td>${fmtL(r.l)}</td><td class="big">${r.c}</td><td>${fmtX(r.x)}</td>`)}<p class="mut note">${t("logNote")}</p></div>
+    <div class="card pad"><h3>${t("rTeam")}</h3>${teamTable()}</div></div>`;
 }
 function renderLeague() {
   return `<div class="card pad narrow"><h3 class="lgh"><img class="lgl" src="logos/league.png" alt="" onerror="this.remove()">${t("leagueTab")}</h3><div class="xscroll"><table class="lgt"><tr><th>#</th><th>${t("team")}</th><th>${t("P")}</th><th>${t("W")}</th><th>${t("D")}</th><th>${t("L")}</th><th>${t("goals")}</th><th>${t("GD")}</th><th>${t("Pts")}</th></tr>` +
@@ -628,6 +641,7 @@ document.addEventListener("click", async e => {
     else if (act === "tab") { S.tab = b.dataset.v; renderGame(); }
     else if (act === "pane") { setPane(b.dataset.v); renderGame(); }
     else if (act === "ts") { localStorage.setItem("tsl.ts", b.dataset.v); renderGame(); }
+    else if (act === "srt") { S.sort[b.dataset.g] = b.dataset.k; renderGame(); }
     else if (act === "rv") { localStorage.setItem("tsl.rv", b.dataset.v); renderGame(); }
     else if (act === "pick") {
       const id = b.dataset.id, p = b.dataset.p, m = S.byId[id]; if (started(m)) return;

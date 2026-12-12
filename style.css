@@ -295,3 +295,24 @@ header{position:sticky;top:0}
 /* week selector: always-visible up/down arrow */
 select{-webkit-appearance:none;appearance:none;padding-right:30px!important;background-repeat:no-repeat;background-position:right 10px center;background-size:12px 16px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='16' viewBox='0 0 12 16'%3E%3Cpath d='M2 6l4-4 4 4M2 10l4 4 4-4' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 @media (prefers-color-scheme:light){select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='16' viewBox='0 0 12 16'%3E%3Cpath d='M2 6l4-4 4 4M2 10l4 4 4-4' fill='none' stroke='%2317191e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}}
+
+/* sortable result tables */
+table.st th:first-child,table.st td:first-child{width:auto;color:inherit;text-align:left}
+table.st th:nth-child(2),table.st td:nth-child(2){text-align:right}
+table.st th{padding:6px 4px}
+.sh{background:none;border:0;padding:4px 0;font:inherit;color:var(--mut);font-size:12.5px;white-space:nowrap}
+th.son .sh{color:var(--ink);font-weight:700}
+th:not(:first-child) .sh{margin-left:auto}
+.note{font-size:12px;margin:10px 0 0}
+
+/* 5-column result tables: player | weeks won | log | correct | odds */
+table.st th:nth-child(2),table.st td:nth-child(2){text-align:center}
+table.st th:nth-child(n+3),table.st td:nth-child(n+3){text-align:right}
+table.st th .sh{white-space:normal;line-height:1.15;text-align:inherit}
+table.st th:nth-child(2) .sh{margin:0 auto}
+table.st td{padding:7px 3px}
+td.wcol{color:var(--mut)}
+@media (max-width:430px){table.st{font-size:13px}table.st th{padding:6px 2px}table.st td{padding:7px 2px}.sh{font-size:11.5px}}
+
+.sh .ar{font-style:normal;opacity:.35}
+th.son .sh .ar{opacity:1;color:var(--acc)}
