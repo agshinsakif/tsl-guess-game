@@ -128,7 +128,7 @@ jobs:
               except Exception: return None
               if v == 0: return None
               return round(1 + (v / 100 if v > 0 else 100 / -v), 2)
-          added = fin = espn_odds = bad = 0
+          added = fin = espn_odds = bad = 0; espn_sample = []
           for dd in range(-4, 8):                  # one request per day: 4 days back, today, 7 days ahead
               day = (now + datetime.timedelta(days=dd)).strftime("%Y%m%d")
               try:
@@ -136,24 +136,31 @@ jobs:
               except Exception as e:
                   bad += 1; print(f"  espn {day} failed:", e); continue
               for e in ev:
-                  c = e["competitions"][0]
-                  state = c.get("status", e.get("status", {})).get("type", {}).get("state")
+                try:
+                  c = (e.get("competitions") or [{}])[0] or {}
+                  state = ((c.get("status") or e.get("status") or {}).get("type") or {}).get("state")
                   side = {}
-                  for t in c["competitors"]:
-                      tm = t.get("team", {})
-                      side[t["homeAway"]] = (team_any(tm.get("displayName"), tm.get("shortDisplayName"), tm.get("name"), tm.get("location")), t.get("score"))
+                  for t in c.get("competitors") or []:
+                      tm = t.get("team") or {}
+                      side[t.get("homeAway")] = (team_any(tm.get("displayName"), tm.get("shortDisplayName"), tm.get("name"), tm.get("location")), t.get("score"))
                   (h, hs), (a, as_) = side.get("home", (None, None)), side.get("away", (None, None))
                   if not h or not a:
-                      print("  espn unknown team:", [t.get("team", {}).get("displayName") for t in c["competitors"]]); continue
+                      print("  espn unknown team:", [(t.get("team") or {}).get("displayName") for t in c.get("competitors") or []]); continue
                   m = M.get(f"{h}-{a}")
                   if not m: continue
                   if state == "post" and hs is not None and as_ is not None:
                       fin += 1; sc = f"{int(float(hs))}-{int(float(as_))}"
                       if m.get("s") != sc: m["s"] = sc; added += 1
-                  if state == "pre" and kt(m) > now and c.get("odds"):
-                      o = c["odds"][0]
-                      d = [am2dec((o.get("homeTeamOdds") or {}).get("moneyLine")), am2dec((o.get("drawOdds") or {}).get("moneyLine")), am2dec((o.get("awayTeamOdds") or {}).get("moneyLine"))]
-                      if all(d): m["o"] = {"1": d[0], "X": d[1], "2": d[2]}; espn_odds += 1
+                  if state == "pre" and kt(m) > now:
+                      for o in c.get("odds") or []:
+                          if not isinstance(o, dict): continue
+                          if not espn_sample: espn_sample.append(1); print("  espn odds sample:", json.dumps(o)[:400])
+                          ml = o.get("moneyline") or {}
+                          pick = lambda old, new: (o.get(old) or {}).get("moneyLine") or (((ml.get(new) or {}).get("close") or {}).get("odds")) or (((ml.get(new) or {}).get("open") or {}).get("odds"))
+                          d = [am2dec(pick("homeTeamOdds", "home")), am2dec(pick("drawOdds", "draw")), am2dec(pick("awayTeamOdds", "away"))]
+                          if all(d): m["o"] = {"1": d[0], "X": d[1], "2": d[2]}; espn_odds += 1; break
+                except Exception as ex:
+                  print("  espn skipped one match:", ex)
           print(f"espn {'ok' if bad < 12 else 'failed'}: finished matches {fin}, scores added or changed {added}, odds found {espn_odds}")
 
           # 3) odds for upcoming matches (FootyStats); odds freeze once a match has started
