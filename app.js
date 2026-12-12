@@ -40,7 +40,7 @@ const TX = {
  en:{title:"TSL Guess Game",adminLogin:"Admin",logout:"Log out",password:"Password",username:"Username",signIn:"Sign in",cancel:"Cancel",save:"Save",
   welcome:"Welcome back",loginSub:"Sign in with the account your admin gave you.",adminTitle:"Admin sign in",adminSetup:"Create the admin account",adminSetupSub:"First visit: the admin username and password you choose now are saved and used from then on.",
   repeatPw:"Repeat password",changePw:"Change password",newPw:"New password",game:"Game",admin:"Admin",week:"Week",home:"Home win",draw:"Draw",away:"Away win",
-  confirm:"Confirm picks",discard:"Discard",unsaved:n=>`${n} unsaved change${n==1?"":"s"}`,saved:"Picks saved",locked:"Locked",ft:"FT",live:"Live",ht:"HT",startsIn:s=>`Starts in ${s}`,liveNote:"Yellow / pink = live matches. They count only after the final score is saved.",
+  confirm:"Confirm picks",discard:"Discard",unsaved:n=>`${n} unsaved change${n==1?"":"s"}`,saved:"Picks saved",locked:"Locked",ft:"FT",live:"Live",ht:"HT",startsIn:s=>`Starts in ${s}`,liveNote:"Yellow numbers include live matches. The other rankings count a match only after its final score is saved.",
   nextKick:"Next kickoff",in:"in",missing:n=>`You have not picked ${n} open match${n==1?"":"es"} this week.`,allPicked:"All open matches picked ✓",
   standings:"Standings",gameTab:"Game",leagueTab:"Süper Lig",rCorrect:"Correct picks",rOdds:"Odds product (×)",rWc:"Weeks won · correct",rWo:"Weeks won · odds",
   player:"Player",correct:"✓",odds:"Odds ×",weeksWon:"Weeks",weekScores:w=>`Week ${w} scores`,weekLive:"in progress",weekDone:"final",
@@ -58,7 +58,7 @@ const TX = {
  tr:{title:"TSL Tahmin Oyunu",adminLogin:"Yönetici",logout:"Çıkış",password:"Şifre",username:"Kullanıcı adı",signIn:"Giriş yap",cancel:"Vazgeç",save:"Kaydet",
   welcome:"Tekrar hoş geldin",loginSub:"Yöneticinin verdiği hesapla giriş yap.",adminTitle:"Yönetici girişi",adminSetup:"Yönetici hesabını oluştur",adminSetupSub:"İlk giriş: şimdi seçtiğin kullanıcı adı ve şifre kaydedilir ve bundan sonra kullanılır.",
   repeatPw:"Şifre tekrar",changePw:"Şifre değiştir",newPw:"Yeni şifre",game:"Oyun",admin:"Yönetim",week:"Hafta",home:"Ev sahibi",draw:"Beraberlik",away:"Deplasman",
-  confirm:"Tahminleri onayla",discard:"Vazgeç",unsaved:n=>`${n} kaydedilmemiş değişiklik`,saved:"Tahminler kaydedildi",locked:"Kilitli",ft:"MS",live:"Canlı",ht:"İY",startsIn:s=>`${s} sonra başlıyor`,liveNote:"Sarı / pembe = canlı maçlar. Maç sonucu kaydedilince sayılır.",
+  confirm:"Tahminleri onayla",discard:"Vazgeç",unsaved:n=>`${n} kaydedilmemiş değişiklik`,saved:"Tahminler kaydedildi",locked:"Kilitli",ft:"MS",live:"Canlı",ht:"İY",startsIn:s=>`${s} sonra başlıyor`,liveNote:"Sarı sayılar canlı maçları da içerir. Diğer sıralamalar maçı ancak sonucu kaydedilince sayar.",
   nextKick:"Sıradaki maç",in:"",missing:n=>`Bu hafta ${n} açık maça tahmin yapmadın.`,allPicked:"Tüm açık maçlar tahmin edildi ✓",
   standings:"Sıralama",gameTab:"Oyun",leagueTab:"Süper Lig",rCorrect:"Doğru tahmin",rOdds:"Oran çarpımı (×)",rWc:"Kazanılan hafta · doğru",rWo:"Kazanılan hafta · oran",
   player:"Oyuncu",correct:"✓",odds:"Oran ×",weeksWon:"Hafta",weekScores:w=>`${w}. hafta puanları`,weekLive:"devam ediyor",weekDone:"bitti",
@@ -456,15 +456,17 @@ function weekLive(u, w, base) {                          // extra correct picks 
 }
 function weekCard(sc, w) {
   const me = S.me.u, ms = weekMatches(w), done = ms.every(m => res(m));
-  const rows = [...sc].sort((a, b) => b.wk[w].c - a.wk[w].c || b.wk[w].x - a.wk[w].x);
+  const tot = r => { const L = weekLive(r.p.u, w, r.wk[w].x); return { c:r.wk[w].c + (L ? L.n : 0), x:L ? L.x : r.wk[w].x, live:!!L }; };   // saved + live (yellow) scores
+  const T = new Map(sc.map(r => [r, tot(r)]));
+  const rows = [...sc].sort((a, b) => T.get(b).c - T.get(a).c || T.get(b).x - T.get(a).x);
   const bc = Math.max(...sc.map(r => r.wk[w].c)), bx = Math.max(...sc.map(r => r.wk[w].x));
   const crown = (v, b, k) => done && b > 0 && v === b && sc.filter(r => r.wk[w][k] === b).length === 1 ? ` <span class="crown">♛</span>` : "";
   return `<div class="card pad"><div class="chead"><h3>${t("weekScores", w)} <span class="pill">${done ? t("weekDone") : t("weekLive")}</span></h3>
     <select id="wkSel">${S.weeks.map(x => `<option value="${x}" ${x === w ? "selected" : ""}>${t("week")} ${x}</option>`).join("")}</select></div>
     <table><tr><th>#</th><th>${t("player")}</th><th>${t("correct")}</th><th>${t("odds")}</th></tr>` +
-    rankRows(rows, r => r.wk[w].c).map(({ r, rank }) => `<tr class="${r.p.u === me ? "me" : ""}"><td>${rank}</td><td>${esc(r.p.d)}</td>
-      <td class="big">${r.wk[w].c}${crown(r.wk[w].c, bc, "c")}${(L => L ? ` <span class="lvadd">+${L.n}</span>` : "")(weekLive(r.p.u, w, r.wk[w].x))}</td>
-      <td>${fmtX(r.wk[w].x)}${crown(r.wk[w].x, bx, "x")}${(L => L ? `<div class="lvadd">→ ${fmtX(L.x)}</div>` : "")(weekLive(r.p.u, w, r.wk[w].x))}</td></tr>`).join("") +
+    rankRows(rows, r => T.get(r).c).map(({ r, rank }) => { const v = T.get(r);
+      return `<tr class="${r.p.u === me ? "me" : ""}"><td>${rank}</td><td>${esc(r.p.d)}</td>
+      <td class="big ${v.live ? "lvtot" : ""}">${v.c}${crown(r.wk[w].c, bc, "c")}</td><td class="${v.live ? "lvtot" : ""}">${fmtX(v.x)}${crown(r.wk[w].x, bx, "x")}</td></tr>`; }).join("") +
     `</table>${ms.some(m => lres(m)?.prov) ? `<p class="mut" style="font-size:12px;margin:8px 0 0">${t("liveNote")}</p>` : ""}</div>`;
 }
 function renderResults() {

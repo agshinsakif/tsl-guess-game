@@ -171,3 +171,5 @@ a.btn{text-decoration:none;display:inline-block;color:inherit}
 .pill.ylw{background:var(--ylws);color:var(--ylw)}
 .pill.soft{background:var(--soft);color:var(--mut)}
 .lvadd{color:var(--ylw);font-weight:700;font-size:13px}
+
+td.lvtot{color:var(--ylw)!important}
