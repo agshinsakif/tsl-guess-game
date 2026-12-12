@@ -722,6 +722,7 @@ setInterval(() => { if (S.me && PAGE === "game" && !document.hidden) pollLive();
 if (PAGE === "game") {
   let g = null, busy = false;
   const GAP = 16;
+  const tabOn = p => document.querySelectorAll(".ptabs button").forEach(b => b.classList.toggle("on", b.dataset.v === p));
   const clearAdj = () => { g?.adj?.remove(); if (g) g.adj = null; };
   addEventListener("touchstart", e => {
     g = null; if (busy || e.touches.length !== 1 || !$("#pane")) return;
@@ -737,6 +738,7 @@ if (PAGE === "game") {
     if (dir !== g.dir) { clearAdj(); g.dir = dir; const np = PANES[PANES.indexOf(S.pane) + dir];
       if (np) { const d = document.createElement("div"); d.className = "pane adj"; d.innerHTML = paneHtml(np); $("#panes").appendChild(d); g.adj = d; } }
     g.dx = dx; const tx = g.adj ? dx : dx * 0.25;
+    tabOn(g.adj && Math.abs(dx) > W * 0.2 ? PANES[PANES.indexOf(S.pane) + dir] : S.pane);   // title follows the finger
     pn.style.transform = `translateX(${tx}px)`;
     if (g.adj) g.adj.style.transform = `translateX(${dir * (W + GAP) + tx}px)`;
   }, { passive:true });
@@ -747,7 +749,7 @@ if (PAGE === "game") {
     const commit = !!st.adj && (Math.abs(dx) > W * 0.3 || fast);
     busy = true; g = null;
     const tr = "transform .24s ease-out"; pn.style.transition = tr; if (st.adj) st.adj.style.transition = tr;
-    if (commit) { const np = PANES[PANES.indexOf(S.pane) + st.dir]; document.querySelectorAll(".ptabs button").forEach(b => b.classList.toggle("on", b.dataset.v === np)); }   // tab title changes at once
+    tabOn(commit ? PANES[PANES.indexOf(S.pane) + st.dir] : S.pane);   // tab title changes at once
     pn.style.transform = `translateX(${commit ? -st.dir * (W + GAP) : 0}px)`;
     if (st.adj) st.adj.style.transform = `translateX(${commit ? 0 : st.dir * (W + GAP)}px)`;
     setTimeout(() => {
