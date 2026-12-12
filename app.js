@@ -85,6 +85,42 @@ let app, auth, db;
 /* ---------------- helpers ---------------- */
 const res = m => { if (!m.s) return null; const [h, a] = m.s.split("-").map(Number); return h > a ? "1" : h < a ? "2" : "X"; };
 const team = k => S.data.teams[k] || { n:k, c:k };
+// ---- live scores straight from ESPN's public feed (display only; standings use the saved final scores)
+const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/tur.1/scoreboard";
+const ALIASES = { AMD:["Amedspor","Amed"], CRS:["Rizespor"], CRM:["Corum"], BFK:["Basaksehir"], GFK:["Gaziantep"], ERZ:["Erzurum"] };
+const nrm = s => (s || "").replace(/ı/g, "i").replace(/İ/g, "I").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+function espnTeam(names) {
+  const list = Object.entries(S.data.teams).flatMap(([k, t]) => [t.n, ...(ALIASES[k] || [])].map(a => [nrm(a), k]));
+  for (const x of names.map(nrm).filter(Boolean)) {
+    const hit = list.find(([a]) => a === x) || list.find(([a]) => a.length >= 5 && (x.includes(a) || a.includes(x)));
+    if (hit) return hit[1];
+    const pre = [...new Set(list.filter(([a]) => x.length >= 6 && a.startsWith(x.slice(0, 6))).map(h => h[1]))];
+    if (pre.length === 1) return pre[0];
+  }
+  return null;
+}
+S.live = {};
+const ymd = t => new Date(t).toISOString().slice(0, 10).replace(/-/g, "");
+async function pollLive() {
+  const now = Date.now(), act = S.M.filter(m => !m.s && m.kt <= now + 60e3 && m.kt > now - 4 * 3600e3);
+  if (!act.length) return;
+  let changed = false;
+  for (const day of new Set(act.map(m => ymd(m.kt)))) {
+    let ev = [];
+    try { ev = (await (await fetch(`${ESPN}?dates=${day}`)).json()).events || []; } catch { continue; }
+    for (const e of ev) {
+      const c = e.competitions?.[0]; if (!c) continue;
+      const st = c.status || e.status || {}, ty = st.type || {};
+      const side = {}; for (const t of c.competitors || []) side[t.homeAway] = t;
+      const h = espnTeam([side.home?.team?.displayName, side.home?.team?.shortDisplayName, side.home?.team?.location]);
+      const a = espnTeam([side.away?.team?.displayName, side.away?.team?.shortDisplayName, side.away?.team?.location]);
+      const m = h && a && S.byId[`${h}-${a}`]; if (!m || ty.state === "pre") continue;
+      const v = { s:`${parseInt(side.home.score) || 0}-${parseInt(side.away.score) || 0}`, fin:ty.state === "post", clock:ty.shortDetail || st.displayClock || "" };
+      if (JSON.stringify(S.live[m.id]) !== JSON.stringify(v)) { S.live[m.id] = v; changed = true; }
+    }
+  }
+  if (changed && S.me && PAGE === "game" && S.pane === "matches") renderGame();
+}
 const fmtX = x => !x ? "0" : x >= 1e12 ? x.toExponential(2) : x.toLocaleString(LOC(), { maximumFractionDigits:2 });
 const fmtT = ms => new Date(ms).toLocaleTimeString(LOC(), { hour:"2-digit", minute:"2-digit" });
 const fmtD = ms => new Date(ms).toLocaleDateString(LOC(), { weekday:"long", day:"numeric", month:"long" });
@@ -342,15 +378,15 @@ function renderMatches() {
   let day = "";
   for (const m of ms) {
     const dl = fmtD(m.kt); if (dl !== day) { day = dl; h += `<div class="day">${esc(dl)}</div>`; }
-    const st = started(m), r = res(m);
+    const st = started(m), r = res(m), lv = !m.s && st ? S.live[m.id] : null, shown = m.s || lv?.s;
     const H = team(m.h), A = team(m.a);
     const lab = { "1":esc(H.n), "X":t("draw"), "2":esc(A.n) };
     const others = st ? S.players.filter(p => p.u !== me.u || me.admin).map(p => {
       const pk = pickOf(p.u, m.id); if (!pk) return "";
       return `<span class="chip ${r ? (pk === r ? "ok" : "no") : ""}">${esc(p.d)} · ${pk}</span>`; }).join("") : "";
-    h += `<div class="card m"><div class="m-top"><span>${fmtT(m.kt)}</span><span>${st ? (r ? `<span class="pill">${t("ft")}</span>` : `<span class="pill acc">${t("live")}</span>`) : (pickOf(me.u, m.id) ? "✓" : "")} ${st ? "🔒" : ""}</span></div>
+    h += `<div class="card m"><div class="m-top"><span>${fmtT(m.kt)}</span><span>${st ? (r || lv?.fin ? `<span class="pill">${t("ft")}</span>` : lv ? `<span class="pill acc livep"><i></i>${esc(lv.clock || t("live"))}</span>` : `<span class="pill acc">${t("live")}</span>`) : (pickOf(me.u, m.id) ? "✓" : "")} ${st ? "🔒" : ""}</span></div>
       <div class="teams"><span class="h">${esc(H.n)}</span>
-      <span class="score ${m.s ? "" : "vs"}">${m.s ? esc(m.s.replace("-", " – ")) : "vs"}</span>
+      <span class="score ${shown ? "" : "vs"} ${lv && !lv.fin ? "lv" : ""}">${shown ? esc(shown.replace("-", " – ")) : "vs"}</span>
       <span class="a">${esc(A.n)}</span></div>
       ${isPlayer && !me.admin ? `<div class="opts">${optBtn(m, "1", lab["1"])}${optBtn(m, "X", lab["X"])}${optBtn(m, "2", lab["2"])}</div>` :
         `<div class="opts">${["1","X","2"].map(p => `<div class="opt ${r === p ? "res" : ""}"><span>${lab[p]}</span><small>${m.o?.[p]?.toFixed(2) ?? "–"}</small></div>`).join("")}</div>`}
@@ -572,6 +608,8 @@ setInterval(() => {                                     // live countdown + lock
   }
 }, 1000);
 setInterval(() => { if (S.me && PAGE === "game" && !Object.keys(S.draft).length) loadPicks().then(renderGame); }, 5 * 60e3);
+setInterval(() => { if (S.me && PAGE === "game" && !document.hidden) pollLive(); }, 60e3);   // live scores every minute
+setTimeout(() => { if (S.me && PAGE === "game") pollLive(); }, 1500);
 
 /* ---------------- boot ---------------- */
 (async function boot() {
