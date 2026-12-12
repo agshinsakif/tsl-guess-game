@@ -40,7 +40,7 @@ const TX = {
  en:{title:"TSL Guess Game",adminLogin:"Admin",logout:"Log out",password:"Password",username:"Username",signIn:"Sign in",cancel:"Cancel",save:"Save",
   welcome:"Welcome back",loginSub:"Sign in with the account your admin gave you.",adminTitle:"Admin sign in",adminSetup:"Create the admin account",adminSetupSub:"First visit: the admin username and password you choose now are saved and used from then on.",
   repeatPw:"Repeat password",changePw:"Change password",newPw:"New password",game:"Game",admin:"Admin",week:"Week",home:"Home win",draw:"Draw",away:"Away win",
-  confirm:"Confirm picks",discard:"Discard",unsaved:n=>`${n} unsaved change${n==1?"":"s"}`,saved:"Picks saved",locked:"Locked",ft:"FT",live:"Started",
+  confirm:"Confirm picks",discard:"Discard",unsaved:n=>`${n} unsaved change${n==1?"":"s"}`,saved:"Picks saved",locked:"Locked",ft:"FT",live:"Live",ht:"HT",startsIn:s=>`Starts in ${s}`,liveNote:"Yellow / pink = live matches. They count only after the final score is saved.",
   nextKick:"Next kickoff",in:"in",missing:n=>`You have not picked ${n} open match${n==1?"":"es"} this week.`,allPicked:"All open matches picked ✓",
   standings:"Standings",gameTab:"Game",leagueTab:"Süper Lig",rCorrect:"Correct picks",rOdds:"Odds product (×)",rWc:"Weeks won · correct",rWo:"Weeks won · odds",
   player:"Player",correct:"✓",odds:"Odds ×",weeksWon:"Weeks",weekScores:w=>`Week ${w} scores`,weekLive:"in progress",weekDone:"final",
@@ -58,7 +58,7 @@ const TX = {
  tr:{title:"TSL Tahmin Oyunu",adminLogin:"Yönetici",logout:"Çıkış",password:"Şifre",username:"Kullanıcı adı",signIn:"Giriş yap",cancel:"Vazgeç",save:"Kaydet",
   welcome:"Tekrar hoş geldin",loginSub:"Yöneticinin verdiği hesapla giriş yap.",adminTitle:"Yönetici girişi",adminSetup:"Yönetici hesabını oluştur",adminSetupSub:"İlk giriş: şimdi seçtiğin kullanıcı adı ve şifre kaydedilir ve bundan sonra kullanılır.",
   repeatPw:"Şifre tekrar",changePw:"Şifre değiştir",newPw:"Yeni şifre",game:"Oyun",admin:"Yönetim",week:"Hafta",home:"Ev sahibi",draw:"Beraberlik",away:"Deplasman",
-  confirm:"Tahminleri onayla",discard:"Vazgeç",unsaved:n=>`${n} kaydedilmemiş değişiklik`,saved:"Tahminler kaydedildi",locked:"Kilitli",ft:"MS",live:"Başladı",
+  confirm:"Tahminleri onayla",discard:"Vazgeç",unsaved:n=>`${n} kaydedilmemiş değişiklik`,saved:"Tahminler kaydedildi",locked:"Kilitli",ft:"MS",live:"Canlı",ht:"İY",startsIn:s=>`${s} sonra başlıyor`,liveNote:"Sarı / pembe = canlı maçlar. Maç sonucu kaydedilince sayılır.",
   nextKick:"Sıradaki maç",in:"",missing:n=>`Bu hafta ${n} açık maça tahmin yapmadın.`,allPicked:"Tüm açık maçlar tahmin edildi ✓",
   standings:"Sıralama",gameTab:"Oyun",leagueTab:"Süper Lig",rCorrect:"Doğru tahmin",rOdds:"Oran çarpımı (×)",rWc:"Kazanılan hafta · doğru",rWo:"Kazanılan hafta · oran",
   player:"Oyuncu",correct:"✓",odds:"Oran ×",weeksWon:"Hafta",weekScores:w=>`${w}. hafta puanları`,weekLive:"devam ediyor",weekDone:"bitti",
@@ -100,6 +100,21 @@ function espnTeam(names) {
   return null;
 }
 S.live = {};
+// result to colour a match: saved final score, else ESPN's live / just-finished score (prov = not counted yet)
+const lres = m => {
+  if (m.s) return { r:res(m), prov:false, live:false };
+  const l = S.live[m.id]; if (!l || !started(m)) return null;
+  return { r:res({ s:l.s }), prov:true, live:!l.fin };
+};
+const cdShort = ms => { let s = Math.max(0, Math.round((ms - Date.now()) / 60000)); const d = Math.floor(s / 1440), hh = Math.floor(s % 1440 / 60), mm = s % 60, tr = lang === "tr";
+  return d ? `${d}${tr ? "g" : "d"} ${hh}${tr ? "s" : "h"}` : hh ? `${hh}${tr ? "s" : "h"} ${mm}${tr ? "dk" : "m"}` : `${mm}${tr ? "dk" : "m"}`; };
+function statusPill(m) {
+  if (!started(m)) return `<span class="pill soft" data-cd2="${m.kt}">${t("startsIn", cdShort(m.kt))}</span>`;
+  if (m.s || S.live[m.id]?.fin) return `<span class="pill">${t("ft")}</span>`;
+  const c = (S.live[m.id]?.clock || "").trim();
+  if (/^(HT|Halftime|Half Time)$/i.test(c)) return `<span class="pill ylw">${t("ht")}</span>`;
+  return `<span class="pill acc livep"><i></i>${t("live")}${c && /\d/.test(c) ? " " + esc(c) : ""}</span>`;
+}
 const ymd = t => new Date(t).toISOString().slice(0, 10).replace(/-/g, "");
 async function pollLive() {
   const now = Date.now(), act = S.M.filter(m => !m.s && m.kt <= now + 60e3 && m.kt > now - 4 * 3600e3);
@@ -107,19 +122,21 @@ async function pollLive() {
   let changed = false;
   for (const day of new Set(act.map(m => ymd(m.kt)))) {
     let ev = [];
-    try { ev = (await (await fetch(`${ESPN}?dates=${day}`)).json()).events || []; } catch { continue; }
+    try { ev = (await (await fetch(`${ESPN}?dates=${day}`)).json()).events || []; }
+    catch (e) { try { ev = (await (await fetch(`${ESPN.replace("site.api", "site.web.api")}?dates=${day}`)).json()).events || []; } catch (e2) { console.warn("live scores unavailable:", e2); continue; } }
     for (const e of ev) {
       const c = e.competitions?.[0]; if (!c) continue;
       const st = c.status || e.status || {}, ty = st.type || {};
       const side = {}; for (const t of c.competitors || []) side[t.homeAway] = t;
       const h = espnTeam([side.home?.team?.displayName, side.home?.team?.shortDisplayName, side.home?.team?.location]);
       const a = espnTeam([side.away?.team?.displayName, side.away?.team?.shortDisplayName, side.away?.team?.location]);
+      if (!h || !a) console.warn("live: unknown team", side.home?.team?.displayName, side.away?.team?.displayName);
       const m = h && a && S.byId[`${h}-${a}`]; if (!m || ty.state === "pre") continue;
       const v = { s:`${parseInt(side.home.score) || 0}-${parseInt(side.away.score) || 0}`, fin:ty.state === "post", clock:ty.shortDetail || st.displayClock || "" };
       if (JSON.stringify(S.live[m.id]) !== JSON.stringify(v)) { S.live[m.id] = v; changed = true; }
     }
   }
-  if (changed && S.me && PAGE === "game" && S.pane === "matches") renderGame();
+  if (changed && S.me && PAGE === "game" && S.pane !== "standings") renderGame();
 }
 const fmtX = x => !x ? "0" : x >= 1e12 ? x.toExponential(2) : x.toLocaleString(LOC(), { maximumFractionDigits:2 });
 const fmtT = ms => new Date(ms).toLocaleTimeString(LOC(), { hour:"2-digit", minute:"2-digit" });
@@ -352,7 +369,8 @@ function optBtn(m, p, label) {
   const cls = ["opt"];
   if (d === p) cls.push("sel");
   if (m.id in S.draft && S.draft[m.id] !== mine && d === p) cls.push("draft");
-  if (st && r) { if (mine === p) cls.push(r === p ? "ok" : "no"); if (r === p) cls.push("res"); }
+  const L = lres(m);
+  if (L && L.r) { const pre = L.live ? "l" : ""; if (mine === p) cls.push(pre + (L.r === p ? "ok" : "no")); if (L.r === p) cls.push(pre + "res"); }
   const o = m.o?.[p];
   return `<button class="${cls.join(" ")}" data-act="pick" data-id="${m.id}" data-p="${p}" ${st ? "disabled" : ""}><span>${label}</span><small>${o ? o.toFixed(2) : "–"}</small></button>`;
 }
@@ -383,13 +401,14 @@ function renderMatches() {
     const lab = { "1":esc(H.n), "X":t("draw"), "2":esc(A.n) };
     const others = st ? S.players.filter(p => p.u !== me.u || me.admin).map(p => {
       const pk = pickOf(p.u, m.id); if (!pk) return "";
-      return `<span class="chip ${r ? (pk === r ? "ok" : "no") : ""}">${esc(p.d)} · ${pk}</span>`; }).join("") : "";
-    h += `<div class="card m"><div class="m-top"><span>${fmtT(m.kt)}</span><span>${st ? (r || lv?.fin ? `<span class="pill">${t("ft")}</span>` : lv ? `<span class="pill acc livep"><i></i>${esc(lv.clock || t("live"))}</span>` : `<span class="pill acc">${t("live")}</span>`) : (pickOf(me.u, m.id) ? "✓" : "")} ${st ? "🔒" : ""}</span></div>
+      const L = lres(m), pre = L?.live ? "l" : "";
+      return `<span class="chip ${L?.r ? pre + (pk === L.r ? "ok" : "no") : ""}">${esc(p.d)} · ${pk}</span>`; }).join("") : "";
+    h += `<div class="card m"><div class="m-top"><span>${fmtT(m.kt)}</span><span>${statusPill(m)} ${st ? "🔒" : (pickOf(me.u, m.id) ? "✓" : "")}</span></div>
       <div class="teams"><span class="h">${esc(H.n)}</span>
       <span class="score ${shown ? "" : "vs"} ${lv && !lv.fin ? "lv" : ""}">${shown ? esc(shown.replace("-", " – ")) : "vs"}</span>
       <span class="a">${esc(A.n)}</span></div>
       ${isPlayer && !me.admin ? `<div class="opts">${optBtn(m, "1", lab["1"])}${optBtn(m, "X", lab["X"])}${optBtn(m, "2", lab["2"])}</div>` :
-        `<div class="opts">${["1","X","2"].map(p => `<div class="opt ${r === p ? "res" : ""}"><span>${lab[p]}</span><small>${m.o?.[p]?.toFixed(2) ?? "–"}</small></div>`).join("")}</div>`}
+        `<div class="opts">${["1","X","2"].map(p => `<div class="opt ${lres(m)?.r === p ? (lres(m).live ? "lres" : "res") : ""}"><span>${lab[p]}</span><small>${m.o?.[p]?.toFixed(2) ?? "–"}</small></div>`).join("")}</div>`}
       ${others ? `<div class="others">${others}</div>` : ""}</div>`;
   }
   return h + `<p class="mut" style="font-size:13px;margin:16px 4px">${t("rules")}</p></section>`;
@@ -430,6 +449,11 @@ function rankTable(k, sc) {
     rankRows([...sc].sort(T[3]), T[1]).map(({ r, rank }) => `<tr class="${r.p.u === me ? "me" : ""}"><td>${rank}</td><td>${esc(r.p.d)}</td>
       <td class="big">${k === "x" ? fmtX(r.x) : T[1](r)}</td><td class="mut">${k === "c" || k === "wo" ? fmtX(T[2](r)) : T[2](r)}</td></tr>`).join("") + `</table>`;
 }
+function weekLive(u, w, base) {                          // extra correct picks / odds from live (not yet saved) scores
+  let n = 0, x = base || 1;
+  for (const m of weekMatches(w)) { const L = lres(m); if (!L?.prov || !L.r) continue; const pk = pickOf(u, m.id); if (pk && pk === L.r) { n++; x *= m.o?.[pk] || 1; } }
+  return n ? { n, x } : null;
+}
 function weekCard(sc, w) {
   const me = S.me.u, ms = weekMatches(w), done = ms.every(m => res(m));
   const rows = [...sc].sort((a, b) => b.wk[w].c - a.wk[w].c || b.wk[w].x - a.wk[w].x);
@@ -439,7 +463,9 @@ function weekCard(sc, w) {
     <select id="wkSel">${S.weeks.map(x => `<option value="${x}" ${x === w ? "selected" : ""}>${t("week")} ${x}</option>`).join("")}</select></div>
     <table><tr><th>#</th><th>${t("player")}</th><th>${t("correct")}</th><th>${t("odds")}</th></tr>` +
     rankRows(rows, r => r.wk[w].c).map(({ r, rank }) => `<tr class="${r.p.u === me ? "me" : ""}"><td>${rank}</td><td>${esc(r.p.d)}</td>
-      <td class="big">${r.wk[w].c}${crown(r.wk[w].c, bc, "c")}</td><td>${fmtX(r.wk[w].x)}${crown(r.wk[w].x, bx, "x")}</td></tr>`).join("") + `</table></div>`;
+      <td class="big">${r.wk[w].c}${crown(r.wk[w].c, bc, "c")}${(L => L ? ` <span class="lvadd">+${L.n}</span>` : "")(weekLive(r.p.u, w, r.wk[w].x))}</td>
+      <td>${fmtX(r.wk[w].x)}${crown(r.wk[w].x, bx, "x")}${(L => L ? `<div class="lvadd">→ ${fmtX(L.x)}</div>` : "")(weekLive(r.p.u, w, r.wk[w].x))}</td></tr>`).join("") +
+    `</table>${ms.some(m => lres(m)?.prov) ? `<p class="mut" style="font-size:12px;margin:8px 0 0">${t("liveNote")}</p>` : ""}</div>`;
 }
 function renderResults() {
   const sc = scores(), v = localStorage.getItem("tsl.rv") === "tabs" ? "tabs" : "all", D = rankDefs();
@@ -602,6 +628,7 @@ window.addEventListener("hashchange", () => {            // editing the address 
 window.addEventListener("beforeunload", e => { if (Object.keys(S.draft).length) e.preventDefault(); });
 setInterval(() => {                                     // live countdown + lock matches at kickoff
   document.querySelectorAll("[data-cd]").forEach(el => el.textContent = cd(+el.dataset.cd));
+  document.querySelectorAll("[data-cd2]").forEach(el => el.textContent = t("startsIn", cdShort(+el.dataset.cd2)));
   if (S.me && PAGE === "game" && S.pane === "matches" && S.M.some(m => m.w === S.week && m.kt > S.now && m.kt <= Date.now())) {
     for (const id of Object.keys(S.draft)) if (S.byId[id].kt <= Date.now()) delete S.draft[id];
     renderGame();

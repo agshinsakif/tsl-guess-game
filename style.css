@@ -159,3 +159,14 @@ a.btn{text-decoration:none;display:inline-block;color:inherit}
 .livep{display:inline-flex;align-items:center;gap:6px}
 .livep i{width:7px;height:7px;border-radius:50%;background:var(--acc);animation:blink 1.2s infinite}
 @keyframes blink{50%{opacity:.2}}
+
+:root{--ylw:#a16207;--ylws:#fef3c7;--pnk:#be185d;--pnks:#fce7f3}
+@media (prefers-color-scheme:dark){:root{--ylw:#facc15;--ylws:#3a3110;--pnk:#f472b6;--pnks:#3d1730}}
+.opt.lok{background:var(--ylws);border-color:var(--ylw);color:var(--ylw)}
+.opt.lno{background:var(--pnks);border-color:var(--pnk);color:var(--pnk)}
+.opt.lres:not(.lok){box-shadow:inset 0 -3px 0 var(--ylw)}
+.opt.lok small,.opt.lno small{color:inherit;opacity:.8}
+.chip.lok{background:var(--ylws);color:var(--ylw)}.chip.lno{background:var(--pnks);color:var(--pnk)}
+.pill.ylw{background:var(--ylws);color:var(--ylw)}
+.pill.soft{background:var(--soft);color:var(--mut)}
+.lvadd{color:var(--ylw);font-weight:700;font-size:13px}
