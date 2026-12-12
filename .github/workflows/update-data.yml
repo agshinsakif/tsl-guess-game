@@ -1,10 +1,10 @@
-# Updates data.json (fixtures, kickoff times, results, odds) every 3 hours.
+# Updates data.json (fixtures, kickoff times, results, odds) every 30 minutes.
 # Run it by hand any time: GitHub repo → Actions → "Update match data" → Run workflow.
 name: Update match data
 
 on:
   schedule:
-    - cron: "17 */3 * * *"
+    - cron: "7,37 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -26,7 +26,7 @@ jobs:
 
           SEASON = "2026"
           FIXTURES = f"https://fixturedownload.com/feed/json/super-lig-{SEASON}"
-          CROSSTABLE = f"https://www.transfermarkt.com/super-lig/kreuztabelle/wettbewerb/TR1/saison_id/{SEASON}"
+          ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/tur.1/scoreboard"
           ODDS = "https://footystats.org/turkey/super-lig/odds"
 
           # key: (display name, 3-letter code, every spelling used by the sources)
@@ -61,7 +61,9 @@ jobs:
 
           def get(url):
               req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36", "Accept-Language": "en-US,en;q=0.9"})
-              return urllib.request.urlopen(req, timeout=45).read().decode("utf-8", "replace")
+              r = urllib.request.urlopen(req, timeout=45); body = r.read().decode("utf-8", "replace")
+              print(f"  GET {url.split('/')[2]} -> HTTP {r.status}, {len(body)} bytes")
+              return body
 
           data = json.load(open("data.json", encoding="utf-8"))
           before = json.dumps(data["matches"], sort_keys=True, ensure_ascii=False)
@@ -71,7 +73,8 @@ jobs:
 
           # 1) fixtures + kickoff times + results (fixturedownload.com)
           try:
-              for f in json.loads(get(FIXTURES)):
+              feed = json.loads(get(FIXTURES))
+              for f in feed:
                   h, a = team(f["HomeTeam"]), team(f["AwayTeam"])
                   if not h or not a:
                       print("unknown team:", f["HomeTeam"], f["AwayTeam"]); continue
@@ -81,7 +84,7 @@ jobs:
                   m["w"], m["k"] = int(f["RoundNumber"]), k
                   if f.get("HomeTeamScore") is not None and f.get("AwayTeamScore") is not None:
                       m["s"] = f'{f["HomeTeamScore"]}-{f["AwayTeamScore"]}'
-              print("fixtures ok")
+              print("fixtures ok, results in feed:", sum(1 for f in feed if f.get("HomeTeamScore") is not None))
           except Exception as e:
               print("fixtures failed:", e)
 
@@ -105,28 +108,41 @@ jobs:
           def parse(html):
               p = P(); p.feed(html); return p
 
-          # 2) results the fixture feed has not got yet (Transfermarkt cross table)
+          # 2) results from ESPN's public score feed (fast; fills or corrects scores)
+          def team_any(*names):
+              for x in names:
+                  k = team(x)
+                  if k: return k
+              for x in names:                      # loose match: a known spelling inside ESPN's name or the reverse
+                  n = norm(x)
+                  if len(n) < 4: continue
+                  for al, k in ALIAS.items():
+                      if len(al) >= 5 and (al in n or n in al): return k
+              for x in names:                      # last try: same first 6 letters as exactly one team
+                  n = norm(x)[:6]
+                  hit = {k for al, k in ALIAS.items() if len(n) == 6 and al.startswith(n)}
+                  if len(hit) == 1: return hit.pop()
+              return None
           try:
-              p = parse(get(CROSSTABLE)); added = 0
-              for tb in p.tables:
-                  rows = []
-                  for tr in tb:
-                      ids = [team(x) for c in tr[:3] for x in c["names"] + [c["text"]] if team(x)]
-                      if ids: rows.append((ids[0], tr))
-                  if len(rows) < 15: continue
-                  head = next((tr for tr in tb if sum(1 for c in tr for x in c["names"] if team(x)) >= 15), None)
-                  cols = [team(next(x for x in c["names"] if team(x))) for c in head if any(team(x) for x in c["names"])] if head else [r[0] for r in rows]
-                  for h, tr in rows:
-                      cells = tr[-len(cols):]
-                      for a, c in zip(cols, cells):
-                          sc = re.fullmatch(r"\s*(\d+):(\d+)\s*", c["text"])
-                          m = M.get(f"{h}-{a}")
-                          if sc and m and not m.get("s") and kt(m) < now - datetime.timedelta(hours=2):
-                              m["s"] = f"{sc[1]}-{sc[2]}"; added += 1
-                  break
-              print("transfermarkt ok, results added:", added)
+              d0 = (now - datetime.timedelta(days=10)).strftime("%Y%m%d"); d1 = (now + datetime.timedelta(days=1)).strftime("%Y%m%d")
+              ev = json.loads(get(f"{ESPN}?dates={d0}-{d1}&limit=200")).get("events", []); added = 0
+              for e in ev:
+                  c = e["competitions"][0]
+                  if c.get("status", e.get("status", {})).get("type", {}).get("state") != "post": continue
+                  side = {}
+                  for t in c["competitors"]:
+                      tm = t.get("team", {})
+                      side[t["homeAway"]] = (team_any(tm.get("displayName"), tm.get("shortDisplayName"), tm.get("name"), tm.get("location")), t.get("score"))
+                  (h, hs), (a, as_) = side.get("home", (None, None)), side.get("away", (None, None))
+                  if not h or not a:
+                      print("  espn unknown team:", [t.get("team", {}).get("displayName") for t in c["competitors"]]); continue
+                  m = M.get(f"{h}-{a}")
+                  if m and hs is not None and as_ is not None:
+                      sc = f"{int(float(hs))}-{int(float(as_))}"
+                      if m.get("s") != sc: m["s"] = sc; added += 1
+              print(f"espn ok, finished matches: {sum(1 for e in ev if e['competitions'][0].get('status', e.get('status', {})).get('type', {}).get('state') == 'post')}, scores added or changed: {added}")
           except Exception as e:
-              print("transfermarkt failed:", e)
+              print("espn failed:", e)
 
           # 3) odds for upcoming matches (FootyStats); odds freeze once a match has started
           try:
