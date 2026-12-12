@@ -37,7 +37,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 
 /* ---------------- texts ---------------- */
 const TX = {
- en:{title:"TSL Guess Game",adminLogin:"Admin",logout:"Log out",password:"Password",username:"Username",signIn:"Sign in",cancel:"Cancel",save:"Save",
+ en:{title:"Süper Lig Predictor",changePw:"Change password",adminLogin:"Admin",logout:"Log out",password:"Password",username:"Username",signIn:"Sign in",cancel:"Cancel",save:"Save",
   welcome:"Welcome back",loginSub:"Sign in with the account your admin gave you.",adminTitle:"Admin sign in",adminSetup:"Create the admin account",adminSetupSub:"First visit: the admin username and password you choose now are saved and used from then on.",
   repeatPw:"Repeat password",changePw:"Change password",newPw:"New password",game:"Game",admin:"Admin",week:"Week",home:"Home win",draw:"Draw",away:"Away win",
   confirm:"Confirm picks",discard:"Discard",unsaved:n=>`${n} unsaved change${n==1?"":"s"}`,saved:"Picks saved",locked:"Locked",ft:"FT",live:"Live",checking:"Checking…",pending:"Result pending",pullGo:"Release to refresh",refreshed:"Updated",ht:"HT",startsIn:s=>`Starts in ${s}`,liveNote:"Yellow numbers include live matches. The other rankings count a match only after its final score is saved.",
@@ -55,7 +55,7 @@ const TX = {
   importBtn:"Import",imported:n=>`${n} picks imported`,skip:"— skip —",refreshCache:"Clear players' pick cache",kickoff:"Kickoff (local)",score:"Score",
   setupTitle:"Almost there",setupText:"Paste your Firebase config at the top of <code>index.html</code> (see README.md).",created:"Created",
   current:"This week",rename:"Rename",newNameFor:u=>`New username for ${u}`,errTaken:"That username is already taken.",deleted:u=>`${u} deleted`,pwReset:u=>`Password reset for ${u}`,startSaved:w=>`Game now starts from week ${w}`,cacheCleared:"Pick cache cleared",savedOv:id=>`Saved ${id}`,added:u=>`Player ${u} added`,renamed:(a,b)=>`${a} → ${b} (picks moved)`,working:"Working…",loadErr:"Could not load. Check your connection and refresh the page.",rTeam:"Correct by team",sortAZ:"A–Z",sortTable:"By standings",teamNote:"Correct picks out of the finished matches of each team (matches where someone picked). The best player in each row is bold.",tab_matches:"Matches",tab_results:"Results",tab_standings:"Standings",viewAll:"All",viewTabs:"Tabs",goals:"Goals",you:"you",none:"—",pick:"Pick"},
- tr:{title:"TSL Tahmin Oyunu",adminLogin:"Yönetici",logout:"Çıkış",password:"Şifre",username:"Kullanıcı adı",signIn:"Giriş yap",cancel:"Vazgeç",save:"Kaydet",
+ tr:{title:"Süper Lig Predictor",changePw:"Şifre değiştir",adminLogin:"Yönetici",logout:"Çıkış",password:"Şifre",username:"Kullanıcı adı",signIn:"Giriş yap",cancel:"Vazgeç",save:"Kaydet",
   welcome:"Tekrar hoş geldin",loginSub:"Yöneticinin verdiği hesapla giriş yap.",adminTitle:"Yönetici girişi",adminSetup:"Yönetici hesabını oluştur",adminSetupSub:"İlk giriş: şimdi seçtiğin kullanıcı adı ve şifre kaydedilir ve bundan sonra kullanılır.",
   repeatPw:"Şifre tekrar",changePw:"Şifre değiştir",newPw:"Yeni şifre",game:"Oyun",admin:"Yönetim",week:"Hafta",home:"Ev sahibi",draw:"Beraberlik",away:"Deplasman",
   confirm:"Tahminleri onayla",discard:"Vazgeç",unsaved:n=>`${n} kaydedilmemiş değişiklik`,saved:"Tahminler kaydedildi",locked:"Kilitli",ft:"MS",live:"Canlı",checking:"Kontrol ediliyor…",pending:"Sonuç bekleniyor",pullGo:"Yenilemek için bırak",refreshed:"Güncellendi",ht:"İY",startsIn:s=>`${s} sonra başlıyor`,liveNote:"Sarı sayılar canlı maçları da içerir. Diğer sıralamalar maçı ancak sonucu kaydedilince sayar.",
@@ -340,13 +340,12 @@ async function onUser(user) {
 /* ---------------- render ---------------- */
 function renderHeader() {
   const li = !!S.me, adm = !!S.me?.admin;
-  $("#hdr").innerHTML = `<div class="bar">
+  $("#hdr").innerHTML = `${li ? `<div class="whorow"><div class="whowrap"><button class="who" data-act="whoMenu" aria-haspopup="true">${adm ? "★ " : ""}${esc(S.me.d)} <i>▾</i></button><div class="umenu hidden" id="umenu"><button data-act="pwOpen">${t("changePw")}</button></div></div></div>` : ""}<div class="bar">
     <a class="brand" href="${PAGE === "admin" ? "admin.html" : li ? "game.html" : "index.html"}"><img class="logo" src="logos/league.png" alt=""><span>${t("title")}</span></a><div class="sp"></div>
-    ${li ? `<span class="who">${adm ? "★ " : ""}${esc(S.me.d)}</span>` : ""}
     ${PAGE === "login" ? `<a class="btn sm" href="admin.html">${t("adminLogin")}</a>` : ""}
     ${PAGE === "game" && adm ? `<a class="btn sm" href="admin.html">${t("admin")}</a>` : ""}
     ${PAGE === "admin" && adm ? `<a class="btn sm" href="game.html">${t("game")}</a>` : ""}
-    ${li ? `<button class="btn ghost sm" data-act="pwOpen">${t("password")}</button><button class="btn sm" data-act="logout">${t("logout")}</button>` : ""}
+    ${li ? `<button class="btn sm" data-act="logout">${t("logout")}</button>` : ""}
     <div class="seg"><button data-act="lang" data-v="en" class="${lang === "en" ? "on" : ""}">EN</button><button data-act="lang" data-v="tr" class="${lang === "tr" ? "on" : ""}">TR</button></div></div>`;
 }
 function render() {
@@ -507,8 +506,8 @@ function renderResults() {
   return h + `<div class="rcol">${weekCard(sc, S.week)}<div class="card pad"><div class="tabs">${["c", "x", "wc", "wo", "t"].map(k => `<button class="${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${D[k][0]}</button>`).join("")}</div>${rankTable(S.tab, sc)}</div></div>`;
 }
 function renderLeague() {
-  return `<div class="card pad narrow"><h3 class="lgh"><img class="lgl" src="logos/league.png" alt="" onerror="this.remove()">${t("leagueTab")}</h3><table><tr><th>#</th><th>${t("team")}</th><th>${t("P")}</th><th>${t("W")}</th><th>${t("D")}</th><th>${t("L")}</th><th>${t("goals")}</th><th>${t("GD")}</th><th>${t("Pts")}</th></tr>` +
-    leagueTable(true).map((r, i) => `<tr class="${r.lv ? "lvrow" : ""}"><td>${i + 1}</td><td><span class="tn">${badge(r.k)}<span>${esc(team(r.k).n)}</span></span></td><td>${r.P}</td><td>${r.W}</td><td>${r.D}</td><td>${r.L}</td><td>${r.F}:${r.A}</td><td>${r.GD > 0 ? "+" : ""}${r.GD}</td><td class="big">${r.Pts}</td></tr>`).join("") + `</table></div>`;
+  return `<div class="card pad narrow"><h3 class="lgh"><img class="lgl" src="logos/league.png" alt="" onerror="this.remove()">${t("leagueTab")}</h3><div class="xscroll"><table class="lgt"><tr><th>#</th><th>${t("team")}</th><th>${t("P")}</th><th>${t("W")}</th><th>${t("D")}</th><th>${t("L")}</th><th>${t("goals")}</th><th>${t("GD")}</th><th>${t("Pts")}</th></tr>` +
+    leagueTable(true).map((r, i) => `<tr class="${r.lv ? "lvrow" : ""}"><td>${i + 1}</td><td><span class="tn">${badge(r.k)}<span>${esc(team(r.k).n)}</span></span></td><td>${r.P}</td><td>${r.W}</td><td>${r.D}</td><td>${r.L}</td><td>${r.F}:${r.A}</td><td>${r.GD > 0 ? "+" : ""}${r.GD}</td><td class="big">${r.Pts}</td></tr>`).join("") + `</table></div></div>`;
 }
 function updateSavebar() {
   const n = Object.keys(S.draft).length;
@@ -613,6 +612,7 @@ async function bumpCache() { const v = (S.cfg.cacheVer || 1) + 1; await setDoc(d
 
 /* ---------------- events ---------------- */
 const ASYNC = new Set(["confirm", "delUser", "resetPw", "renameUser", "sync", "bumpCache"]);
+document.addEventListener("click", e => { if (!e.target.closest(".whowrap")) $("#umenu")?.classList.add("hidden"); });
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const act = b.dataset.act;
@@ -636,7 +636,8 @@ document.addEventListener("click", async e => {
     }
     else if (act === "discard") { S.draft = {}; renderGame(); }
     else if (act === "confirm") await confirmPicks();
-    else if (act === "pwOpen") { $("#pwErr").textContent = ""; $("#formPw").reset(); $("#dlgPw").showModal(); }
+    else if (act === "whoMenu") { $("#umenu").classList.toggle("hidden"); }
+    else if (act === "pwOpen") { $("#umenu")?.classList.add("hidden"); $("#pwErr").textContent = ""; $("#formPw").reset(); $("#dlgPw").showModal(); }
     else if (act === "pwClose") $("#dlgPw").close();
     else if (act === "delUser") { const p = S.players.find(x => x.uid === b.dataset.uid); if (confirm(t("confirmDel", p.d))) { await deletePlayer(p); renderAdmin(); toast(t("deleted", p.d)); } }
     else if (act === "resetPw") { const p = S.players.find(x => x.uid === b.dataset.uid); const pw = prompt(t("newPwFor", p.d)); if (pw) { await resetPlayer(p, pw); renderAdmin(); toast(t("pwReset", p.d)); } }
@@ -711,3 +712,21 @@ setInterval(() => { if (S.me && PAGE === "game" && !document.hidden) pollLive();
   } catch (e) { console.error(e); window.__bootFail?.(t("loadErr")); return; }
   onAuthStateChanged(auth, u => onUser(u).catch(e => { console.error(e); window.__bootFail?.(t("loadErr")); }));
 })();
+
+/* no pinch-zoom (iOS ignores user-scalable) */
+["gesturestart","gesturechange","gestureend"].forEach(ev => document.addEventListener(ev, e => e.preventDefault()));
+/* swipe right-to-left / left-to-right between the 3 tabs */
+if (PAGE === "game") {
+  let sx = null, sy = 0, st = 0;
+  addEventListener("touchstart", e => {
+    const xs = e.target.closest(".xscroll");
+    sx = (e.touches.length === 1 && !e.target.closest("select,input,textarea,dialog,.savebar,.umenu") && !(xs && xs.scrollWidth > xs.clientWidth + 2)) ? e.touches[0].clientX : null;
+    sy = e.touches[0].clientY; st = Date.now();
+  }, { passive:true });
+  addEventListener("touchend", e => {
+    if (sx == null) return; const t0 = e.changedTouches[0], dx = t0.clientX - sx, dy = t0.clientY - sy; sx = null;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6 || Date.now() - st > 800) return;
+    const i = PANES.indexOf(S.pane) + (dx < 0 ? 1 : -1);
+    if (PANES[i]) { setPane(PANES[i]); renderGame(); scrollTo(0, 0); }
+  }, { passive:true });
+}
