@@ -83,7 +83,8 @@ const S = { data:null, M:[], byId:{}, weeks:[], ov:{}, cfg:{}, me:null, players:
 let app, auth, db;
 
 /* ---------------- helpers ---------------- */
-const res = m => { if (!m.s) return null; const [h, a] = m.s.split("-").map(Number); return h > a ? "1" : h < a ? "2" : "X"; };
+const effS = m => m.s || (S.live?.[m.id]?.fin ? S.live[m.id].s : null);   // saved score, or ESPN's final score until the Action saves it
+const res = m => { const sc = effS(m); if (!sc) return null; const [h, a] = sc.split("-").map(Number); return h > a ? "1" : h < a ? "2" : "X"; };
 const team = k => S.data.teams[k] || { n:k, c:k };
 // ---- live scores straight from ESPN's public feed (display only; standings use the saved final scores)
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/tur.1/scoreboard";
@@ -102,15 +103,15 @@ function espnTeam(names) {
 S.live = {};
 // result to colour a match: saved final score, else ESPN's live / just-finished score (prov = not counted yet)
 const lres = m => {
-  if (m.s) return { r:res(m), prov:false, live:false };
+  if (effS(m)) return { r:res(m), prov:false, live:false };
   const l = S.live[m.id]; if (!l || !started(m)) return null;
-  return { r:res({ s:l.s }), prov:true, live:!l.fin };
+  return { r:res({ s:l.s }), prov:true, live:true };
 };
 const cdShort = ms => { let s = Math.max(0, Math.round((ms - Date.now()) / 60000)); const d = Math.floor(s / 1440), hh = Math.floor(s % 1440 / 60), mm = s % 60, tr = lang === "tr";
   return d ? `${d}${tr ? "g" : "d"} ${hh}${tr ? "s" : "h"}` : hh ? `${hh}${tr ? "s" : "h"} ${mm}${tr ? "dk" : "m"}` : `${mm}${tr ? "dk" : "m"}`; };
 function statusPill(m) {
   if (!started(m)) return `<span class="pill soft" data-cd2="${m.kt}">${t("startsIn", cdShort(m.kt))}</span>`;
-  if (m.s || S.live[m.id]?.fin) return `<span class="pill">${t("ft")}</span>`;
+  if (effS(m)) return `<span class="pill">${t("ft")}</span>`;
   const c = (S.live[m.id]?.clock || "").trim();
   if (/^(HT|Halftime|Half Time)$/i.test(c)) return `<span class="pill ylw">${t("ht")}</span>`;
   return `<span class="pill acc livep"><i></i>${t("live")}${c && /\d/.test(c) ? " " + esc(c) : ""}</span>`;
@@ -201,7 +202,7 @@ function scores() {
 function leagueTable(withLive) {
   const T = Object.fromEntries(Object.keys(S.data.teams).map(k => [k, { k, P:0, W:0, D:0, L:0, F:0, A:0, lv:false }]));
   for (const m of S.M) {
-    const lv = withLive && !m.s && started(m) ? S.live[m.id] : null, sc = m.s || lv?.s;      // live / just-finished scores count here (marked yellow)
+    const lv = withLive && !effS(m) && started(m) ? S.live[m.id] : null, sc = effS(m) || lv?.s;   // finished scores count normally; matches in play count here too (marked yellow)
     if (!sc) continue; const [h, a] = sc.split("-").map(Number); const H = T[m.h], A = T[m.a]; if (!H || !A) continue;
     if (lv) H.lv = A.lv = true;
     H.P++; A.P++; H.F += h; H.A += a; A.F += a; A.A += h;
