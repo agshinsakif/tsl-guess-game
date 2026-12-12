@@ -88,8 +88,11 @@ const res = m => { const sc = effS(m); if (!sc) return null; const [h, a] = sc.s
 const team = k => S.data.teams[k] || { n:k, c:k };
 // round team badge in the club's own colours (+ short code); drawn here, no club artwork
 const BADGE = { ALY:["#f58220","#00964b"], AMD:["#d71920","#0a7d3b"], BJK:["#141414","#ffffff"], CRS:["#0a8f4d","#1b4f9c"], CRM:["#c8102e","#141414"], ERZ:["#1d5fa8","#ffffff"], EYP:["#5b2a86","#f4c20d"], FB:["#0b2a5b","#ffd400"], GS:["#a90432","#fdb913"], GFK:["#d71920","#141414"], GEN:["#d71920","#141414"], GOZ:["#f4c20d","#d71920"], BFK:["#f26522","#0c2340"], KSP:["#0b2a5b","#ffffff"], KOC:["#0a8f4d","#141414"], KON:["#0a7d3b","#ffffff"], SAM:["#d71920","#ffffff"], TS:["#7a1230","#2aa3dc"] };
+const LOGO = {ALY:"alanyaspor/alanyaspor", AMD:"amed", BFK:"basaksehir/basaksehir", BJK:"besiktas/besiktas", CRS:"caykur-rizespor/caykur-rizespor", CRM:"corum", ERZ:"erzurumspor", EYP:"eyupspor/eyupspor", FB:"fenerbahce/fenerbahce", GS:"galatasaray/galatasaray", GFK:"gaziantep-fk/gaziantep-fk", GEN:"genclerbirligi", GOZ:"goztepe-izmir/goztepe-izmir", KSP:"kasimpasa/kasimpasa", KOC:"kocaelispor", KON:"konyaspor/konyaspor", SAM:"samsunspor/samsunspor", TS:"trabzonspor/trabzonspor"};
+const logoUrl = k => LOGO[k] ? `https://assets.footylogos.com/previews/${LOGO[k]}-logo-footylogos-320.webp` : `logos/${k}.png`;
+const LEAGUE_LOGO = "https://assets.footylogos.com/logos/super-lig-turkey/super-lig-turkey-logo-footylogos.svg";
 const badge = k => { const [a, b] = BADGE[k] || ["#555555", "#ffffff"], v = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), dark = (v[0] * .299 + v[1] * .587 + v[2] * .114) < 150;
-  return `<i class="tb" style="--a:${a};--b:${b};--t:${dark ? "#fff" : "#111"}"><b>${esc(team(k).c)}</b><img src="logos/${esc(k)}.png" alt="" onload="this.parentNode.classList.add('has')" onerror="this.remove()"></i>`; };
+  return `<i class="tb" style="--a:${a};--b:${b};--t:${dark ? "#fff" : "#111"}"><b>${esc(team(k).c)}</b><img src="${logoUrl(k)}" alt="" loading="lazy" onload="this.parentNode.classList.add('has')" onerror="this.remove()"></i>`; };
 // ---- live scores straight from ESPN's public feed (display only; standings use the saved final scores)
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/tur.1/scoreboard";
 const ALIASES = { AMD:["Amedspor","Amed"], CRS:["Rizespor"], CRM:["Corum"], BFK:["Basaksehir"], GFK:["Gaziantep"], ERZ:["Erzurum"] };
@@ -506,7 +509,7 @@ function renderResults() {
   return h + `<div class="rcol">${weekCard(sc, S.week)}<div class="card pad"><div class="tabs">${["c", "x", "wc", "wo", "t"].map(k => `<button class="${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${D[k][0]}</button>`).join("")}</div>${rankTable(S.tab, sc)}</div></div>`;
 }
 function renderLeague() {
-  return `<div class="card pad narrow"><h3 class="lgh"><img class="lgl" src="logos/league.png" alt="" onerror="this.remove()">${t("leagueTab")}</h3><table><tr><th>#</th><th>${t("team")}</th><th>${t("P")}</th><th>${t("W")}</th><th>${t("D")}</th><th>${t("L")}</th><th>${t("goals")}</th><th>${t("GD")}</th><th>${t("Pts")}</th></tr>` +
+  return `<div class="card pad narrow"><h3 class="lgh"><img class="lgl" src="${LEAGUE_LOGO}" alt="" onerror="this.remove()">${t("leagueTab")}</h3><table><tr><th>#</th><th>${t("team")}</th><th>${t("P")}</th><th>${t("W")}</th><th>${t("D")}</th><th>${t("L")}</th><th>${t("goals")}</th><th>${t("GD")}</th><th>${t("Pts")}</th></tr>` +
     leagueTable(true).map((r, i) => `<tr class="${r.lv ? "lvrow" : ""}"><td>${i + 1}</td><td><span class="tn">${badge(r.k)}<span>${esc(team(r.k).n)}</span></span></td><td>${r.P}</td><td>${r.W}</td><td>${r.D}</td><td>${r.L}</td><td>${r.F}:${r.A}</td><td>${r.GD > 0 ? "+" : ""}${r.GD}</td><td class="big">${r.Pts}</td></tr>`).join("") + `</table></div>`;
 }
 function updateSavebar() {
