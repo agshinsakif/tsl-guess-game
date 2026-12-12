@@ -1,5 +1,5 @@
-:root{--bg:#f5f4f1;--card:#fff;--ink:#17191e;--mut:#6b7079;--line:#e6e3dd;--soft:#f0eee9;--acc:#c8102e;--accs:#fbe9ec;--ok:#15803d;--oks:#e5f4ea;--bad:#b42318;--bads:#fdecea;--r:14px;--sh:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04)}
-@media (prefers-color-scheme:dark){:root{--bg:#121316;--card:#1b1d22;--ink:#eceef2;--mut:#9aa0aa;--line:#2b2e35;--soft:#23262c;--accs:#3a1a20;--oks:#16301f;--bads:#3a1c1a;--sh:none}}
+:root{--bg:#f8f4f3;--card:#fff;--ink:#17191e;--mut:#6f6a6d;--line:#e8dfdd;--soft:#f3ecea;--acc:#d71920;--accs:#fce8ea;--ok:#15803d;--oks:#e5f4ea;--bad:#b42318;--bads:#fdecea;--r:14px;--sh:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04)}
+@media (prefers-color-scheme:dark){:root{--bg:#0d0a0b;--card:#181214;--ink:#f1ecee;--mut:#a89fa3;--line:#2e2225;--soft:#241a1d;--acc:#ef2b3c;--accs:#42141b;--oks:#16301f;--bads:#3a1c1a;--sh:none}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 button,input,select{font:inherit;color:inherit}
@@ -8,7 +8,7 @@ button{cursor:pointer}
 header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .bar{max-width:1180px;margin:auto;padding:10px 18px;display:flex;align-items:center;gap:12px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
-.logo{width:30px;height:30px;border-radius:9px;background:var(--acc);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:800}
+.logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#0c0c0e 0 47%,#fff 47% 50%,#e4131f 50%);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5);display:grid;place-items:center;font-size:12px;font-weight:800}
 .sp{flex:1}
 .btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:7px 12px}
 .btn:hover{border-color:var(--mut)}
@@ -175,3 +175,27 @@ a.btn{text-decoration:none;display:inline-block;color:inherit}
 td.lvtot{color:var(--ylw)!important}
 
 tr.lvrow td{color:var(--ylw)!important;font-weight:600}
+
+html,body{overscroll-behavior-y:contain}
+#ptr{position:fixed;top:0;left:50%;transform:translate(-50%,-50px);z-index:60;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);box-shadow:var(--sh);display:grid;place-items:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+#ptr span{width:16px;height:16px;border:2px solid var(--mut);border-top-color:transparent;border-radius:50%;transition:transform .2s}
+#ptr.ready span{border-color:var(--acc);border-top-color:transparent;transform:rotate(180deg)}
+#ptr.spin span{border-color:var(--acc);border-top-color:transparent;animation:spin .7s linear infinite}
+
+/* theme: dark red / black with soft red light */
+body{background:radial-gradient(ellipse 80% 55% at 90% -8%,rgba(228,19,31,.18),transparent 60%),radial-gradient(ellipse 60% 45% at 0% 105%,rgba(228,19,31,.09),transparent 60%),var(--bg);background-attachment:fixed}
+@media (prefers-color-scheme:dark){body{background:radial-gradient(ellipse 85% 60% at 92% -10%,rgba(228,19,31,.34),transparent 62%),radial-gradient(ellipse 60% 50% at -5% 108%,rgba(228,19,31,.16),transparent 62%),var(--bg);background-attachment:fixed}}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(118deg,transparent 58%,rgba(228,19,31,.05) 58% 66%,transparent 66% 72%,rgba(228,19,31,.04) 72% 76%,transparent 76%)}
+header{border-bottom-color:rgba(228,19,31,.25)}
+.seg button.on,.tabs button.on,.opt.sel{background:var(--acc);border-color:var(--acc);color:#fff}
+.tb{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--a);box-shadow:inset 0 0 0 2px var(--b);vertical-align:middle;margin:0 7px;font-style:normal;flex:none}
+.tb b{font-size:7.5px;font-weight:800;letter-spacing:-.02em;color:var(--t,#fff)}
+.teams .h .tb,.teams .a .tb{margin-top:-3px}
+.tm td:first-child .tb,td .tb:first-child{margin-left:0}
+
+.teams .h,.teams .a{display:flex;align-items:center;gap:0}
+.teams .h{justify-content:flex-end;text-align:right}
+.teams .h .tb,.teams .a .tb{margin-top:0}
+.tn{display:flex;align-items:center;text-align:left}
+.tn .tb{margin-left:0}
+.logo{font-size:10.5px;letter-spacing:-.04em}

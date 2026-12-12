@@ -40,7 +40,7 @@ const TX = {
  en:{title:"TSL Guess Game",adminLogin:"Admin",logout:"Log out",password:"Password",username:"Username",signIn:"Sign in",cancel:"Cancel",save:"Save",
   welcome:"Welcome back",loginSub:"Sign in with the account your admin gave you.",adminTitle:"Admin sign in",adminSetup:"Create the admin account",adminSetupSub:"First visit: the admin username and password you choose now are saved and used from then on.",
   repeatPw:"Repeat password",changePw:"Change password",newPw:"New password",game:"Game",admin:"Admin",week:"Week",home:"Home win",draw:"Draw",away:"Away win",
-  confirm:"Confirm picks",discard:"Discard",unsaved:n=>`${n} unsaved change${n==1?"":"s"}`,saved:"Picks saved",locked:"Locked",ft:"FT",live:"Live",ht:"HT",startsIn:s=>`Starts in ${s}`,liveNote:"Yellow numbers include live matches. The other rankings count a match only after its final score is saved.",
+  confirm:"Confirm picks",discard:"Discard",unsaved:n=>`${n} unsaved change${n==1?"":"s"}`,saved:"Picks saved",locked:"Locked",ft:"FT",live:"Live",checking:"Checking…",pending:"Result pending",pullGo:"Release to refresh",refreshed:"Updated",ht:"HT",startsIn:s=>`Starts in ${s}`,liveNote:"Yellow numbers include live matches. The other rankings count a match only after its final score is saved.",
   nextKick:"Next kickoff",in:"in",missing:n=>`You have not picked ${n} open match${n==1?"":"es"} this week.`,allPicked:"All open matches picked ✓",
   standings:"Standings",gameTab:"Game",leagueTab:"Süper Lig",rCorrect:"Correct picks",rOdds:"Odds product (×)",rWc:"Weeks won · correct",rWo:"Weeks won · odds",
   player:"Player",correct:"✓",odds:"Odds ×",weeksWon:"Weeks",weekScores:w=>`Week ${w} scores`,weekLive:"in progress",weekDone:"final",
@@ -58,7 +58,7 @@ const TX = {
  tr:{title:"TSL Tahmin Oyunu",adminLogin:"Yönetici",logout:"Çıkış",password:"Şifre",username:"Kullanıcı adı",signIn:"Giriş yap",cancel:"Vazgeç",save:"Kaydet",
   welcome:"Tekrar hoş geldin",loginSub:"Yöneticinin verdiği hesapla giriş yap.",adminTitle:"Yönetici girişi",adminSetup:"Yönetici hesabını oluştur",adminSetupSub:"İlk giriş: şimdi seçtiğin kullanıcı adı ve şifre kaydedilir ve bundan sonra kullanılır.",
   repeatPw:"Şifre tekrar",changePw:"Şifre değiştir",newPw:"Yeni şifre",game:"Oyun",admin:"Yönetim",week:"Hafta",home:"Ev sahibi",draw:"Beraberlik",away:"Deplasman",
-  confirm:"Tahminleri onayla",discard:"Vazgeç",unsaved:n=>`${n} kaydedilmemiş değişiklik`,saved:"Tahminler kaydedildi",locked:"Kilitli",ft:"MS",live:"Canlı",ht:"İY",startsIn:s=>`${s} sonra başlıyor`,liveNote:"Sarı sayılar canlı maçları da içerir. Diğer sıralamalar maçı ancak sonucu kaydedilince sayar.",
+  confirm:"Tahminleri onayla",discard:"Vazgeç",unsaved:n=>`${n} kaydedilmemiş değişiklik`,saved:"Tahminler kaydedildi",locked:"Kilitli",ft:"MS",live:"Canlı",checking:"Kontrol ediliyor…",pending:"Sonuç bekleniyor",pullGo:"Yenilemek için bırak",refreshed:"Güncellendi",ht:"İY",startsIn:s=>`${s} sonra başlıyor`,liveNote:"Sarı sayılar canlı maçları da içerir. Diğer sıralamalar maçı ancak sonucu kaydedilince sayar.",
   nextKick:"Sıradaki maç",in:"",missing:n=>`Bu hafta ${n} açık maça tahmin yapmadın.`,allPicked:"Tüm açık maçlar tahmin edildi ✓",
   standings:"Sıralama",gameTab:"Oyun",leagueTab:"Süper Lig",rCorrect:"Doğru tahmin",rOdds:"Oran çarpımı (×)",rWc:"Kazanılan hafta · doğru",rWo:"Kazanılan hafta · oran",
   player:"Oyuncu",correct:"✓",odds:"Oran ×",weeksWon:"Hafta",weekScores:w=>`${w}. hafta puanları`,weekLive:"devam ediyor",weekDone:"bitti",
@@ -86,6 +86,10 @@ let app, auth, db;
 const effS = m => m.s || (S.live?.[m.id]?.fin ? S.live[m.id].s : null);   // saved score, or ESPN's final score until the Action saves it
 const res = m => { const sc = effS(m); if (!sc) return null; const [h, a] = sc.split("-").map(Number); return h > a ? "1" : h < a ? "2" : "X"; };
 const team = k => S.data.teams[k] || { n:k, c:k };
+// round team badge in the club's own colours (+ short code); drawn here, no club artwork
+const BADGE = { ALY:["#f58220","#00964b"], AMD:["#d71920","#0a7d3b"], BJK:["#141414","#ffffff"], CRS:["#0a8f4d","#1b4f9c"], CRM:["#c8102e","#141414"], ERZ:["#1d5fa8","#ffffff"], EYP:["#5b2a86","#f4c20d"], FB:["#0b2a5b","#ffd400"], GS:["#a90432","#fdb913"], GFK:["#d71920","#141414"], GEN:["#d71920","#141414"], GOZ:["#f4c20d","#d71920"], BFK:["#f26522","#0c2340"], KSP:["#0b2a5b","#ffffff"], KOC:["#0a8f4d","#141414"], KON:["#0a7d3b","#ffffff"], SAM:["#d71920","#ffffff"], TS:["#7a1230","#2aa3dc"] };
+const badge = k => { const [a, b] = BADGE[k] || ["#555555", "#ffffff"], v = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), dark = (v[0] * .299 + v[1] * .587 + v[2] * .114) < 150;
+  return `<i class="tb" style="--a:${a};--b:${b};--t:${dark ? "#fff" : "#111"}"><b>${esc(team(k).c)}</b></i>`; };
 // ---- live scores straight from ESPN's public feed (display only; standings use the saved final scores)
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/tur.1/scoreboard";
 const ALIASES = { AMD:["Amedspor","Amed"], CRS:["Rizespor"], CRM:["Corum"], BFK:["Basaksehir"], GFK:["Gaziantep"], ERZ:["Erzurum"] };
@@ -101,6 +105,20 @@ function espnTeam(names) {
   return null;
 }
 S.live = {};
+// newest data.json: straight from the repo (a fresh URL every time, so no cache), the site's own copy as backup
+const fetchData = () => fetch("https://raw.githubusercontent.com/agshinsakif/tsl-guess-game/main/data.json?" + Date.now(), { cache:"no-store" })
+  .then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => { if (!d.matches) throw 0; return d; })
+  .catch(() => fetch("data.json?" + Date.now(), { cache:"no-store" }).then(r => r.json()));
+async function refreshAll(quiet) {
+  if (S.refreshing || S.lock || PAGE === "login") return; S.refreshing = true;
+  try {
+    const d = await fetchData().catch(() => null); if (d?.matches) { S.data = d; buildMatches(); }
+    await loadCfg().catch(() => {});
+    if (S.me) { await loadPlayers(); if (PAGE === "game") { await loadPicks(); await pollLive(); } }
+    S.now = Date.now(); render();
+    if (!quiet) toast(t("refreshed"));
+  } catch (e) { console.error(e); } finally { S.refreshing = false; }
+}
 // result to colour a match: saved final score, else ESPN's live / just-finished score (prov = not counted yet)
 const lres = m => {
   if (effS(m)) return { r:res(m), prov:false, live:false };
@@ -112,14 +130,18 @@ const cdShort = ms => { let s = Math.max(0, Math.round((ms - Date.now()) / 60000
 function statusPill(m) {
   if (!started(m)) return `<span class="pill soft" data-cd2="${m.kt}">${t("startsIn", cdShort(m.kt))}</span>`;
   if (effS(m)) return `<span class="pill">${t("ft")}</span>`;
+  if (!S.live[m.id]) {                                   // started, no score yet: do not say "Live" unless ESPN says so
+    if (!S.liveReady) return `<span class="pill soft">${t("checking")}</span>`;
+    if (m.kt + 3 * 3600e3 < Date.now()) return `<span class="pill soft">${t("pending")}</span>`;
+  }
   const c = (S.live[m.id]?.clock || "").trim();
   if (/^(HT|Halftime|Half Time)$/i.test(c)) return `<span class="pill ylw">${t("ht")}</span>`;
   return `<span class="pill acc livep"><i></i>${t("live")}${c && /\d/.test(c) ? " " + esc(c) : ""}</span>`;
 }
 const ymd = t => new Date(t).toISOString().slice(0, 10).replace(/-/g, "");
 async function pollLive() {
-  const now = Date.now(), act = S.M.filter(m => !m.s && m.kt <= now + 60e3 && m.kt > now - 4 * 3600e3);
-  if (!act.length) return;
+  const now = Date.now(), act = S.M.filter(m => !m.s && m.kt <= now + 60e3 && m.kt > now - 10 * 86400e3);   // every started match whose score is not saved yet
+  if (!act.length) { S.liveReady = true; return; }
   let changed = false;
   for (const day of new Set(act.map(m => ymd(m.kt)))) {
     let ev = [];
@@ -139,7 +161,8 @@ async function pollLive() {
       if (JSON.stringify(S.live[m.id]) !== JSON.stringify(v)) { S.live[m.id] = v; changed = true; }
     }
   }
-  if (changed && S.me && PAGE === "game") renderGame();
+  const first = !S.liveReady; S.liveReady = true;
+  if ((changed || first) && S.me && PAGE === "game") renderGame();
 }
 const fmtX = x => !x ? "0" : x >= 1e12 ? x.toExponential(2) : x.toLocaleString(LOC(), { maximumFractionDigits:2 });
 const fmtT = ms => new Date(ms).toLocaleTimeString(LOC(), { hour:"2-digit", minute:"2-digit" });
@@ -310,6 +333,7 @@ async function onUser(user) {
   if (me.admin) { const n = await syncMatches(false).catch(e => (console.warn(e), null)); if (n) toast(t("syncOk", n)); }
   if (PAGE === "game") { await loadPicks(); window.__prog?.(94); const hp = parseHash(); S.pane = hp.pane; S.week = S.weeks.includes(hp.week) ? hp.week : activeWeek(); }
   render();
+  if (PAGE === "game") pollLive();                       // ask ESPN right away: the saved data can be older than the match
 }
 
 /* ---------------- render ---------------- */
@@ -409,9 +433,9 @@ function renderMatches() {
       const L = lres(m), pre = L?.live ? "l" : "";
       return `<span class="chip ${L?.r ? pre + (pk === L.r ? "ok" : "no") : ""}">${esc(p.d)} · ${pk}</span>`; }).join("") : "";
     h += `<div class="card m"><div class="m-top"><span>${fmtT(m.kt)}</span><span>${statusPill(m)} ${st ? "🔒" : (pickOf(me.u, m.id) ? "✓" : "")}</span></div>
-      <div class="teams"><span class="h">${esc(H.n)}</span>
+      <div class="teams"><span class="h"><span>${esc(H.n)}</span>${badge(m.h)}</span>
       <span class="score ${shown ? "" : "vs"} ${lv && !lv.fin ? "lv" : ""}">${shown ? esc(shown.replace("-", " – ")) : "vs"}</span>
-      <span class="a">${esc(A.n)}</span></div>
+      <span class="a">${badge(m.a)}<span>${esc(A.n)}</span></span></div>
       ${isPlayer && !me.admin ? `<div class="opts">${optBtn(m, "1", lab["1"])}${optBtn(m, "X", lab["X"])}${optBtn(m, "2", lab["2"])}</div>` :
         `<div class="opts">${["1","X","2"].map(p => `<div class="opt ${lres(m)?.r === p ? (lres(m).live ? "lres" : "res") : ""}"><span>${lab[p]}</span><small>${m.o?.[p]?.toFixed(2) ?? "–"}</small></div>`).join("")}</div>`}
       ${others ? `<div class="others">${others}</div>` : ""}</div>`;
@@ -445,7 +469,7 @@ function teamTable() {
   return `<div class="tmhead"><div class="seg"><button data-act="ts" data-v="az" class="${mode === "az" ? "on" : ""}">${t("sortAZ")}</button><button data-act="ts" data-v="table" class="${mode === "table" ? "on" : ""}">${t("sortTable")}</button></div><p class="mut">${t("teamNote")}</p></div>
     <div class="xscroll"><table class="tm"><tr><th>${t("team")}</th>${S.players.map(p => `<th class="${p.u === me ? "me" : ""}">${esc(p.d)}</th>`).join("")}</tr>` +
     order.map(k => { const r = T[k], best = Math.max(0, ...S.players.map(p => r.c[p.u] || 0));
-      return `<tr><td>${esc(team(k).n)}</td>${S.players.map(p => { const c = r.c[p.u] || 0; return `<td class="${p.u === me ? "me" : ""}">${r.n ? (c === best && best > 0 ? `<b>${c}</b>` : c) + `<span class="mut">/${r.n}</span>` : `<span class="mut">–</span>`}</td>`; }).join("")}</tr>`; }).join("") + `</table></div>`;
+      return `<tr><td><span class="tn">${badge(k)}<span>${esc(team(k).n)}</span></span></td>${S.players.map(p => { const c = r.c[p.u] || 0; return `<td class="${p.u === me ? "me" : ""}">${r.n ? (c === best && best > 0 ? `<b>${c}</b>` : c) + `<span class="mut">/${r.n}</span>` : `<span class="mut">–</span>`}</td>`; }).join("")}</tr>`; }).join("") + `</table></div>`;
 }
 function rankTable(k, sc) {
   if (k === "t") return teamTable();
@@ -483,7 +507,7 @@ function renderResults() {
 }
 function renderLeague() {
   return `<div class="card pad narrow"><h3>${t("leagueTab")}</h3><table><tr><th>#</th><th>${t("team")}</th><th>${t("P")}</th><th>${t("W")}</th><th>${t("D")}</th><th>${t("L")}</th><th>${t("goals")}</th><th>${t("GD")}</th><th>${t("Pts")}</th></tr>` +
-    leagueTable(true).map((r, i) => `<tr class="${r.lv ? "lvrow" : ""}"><td>${i + 1}</td><td>${esc(team(r.k).n)}</td><td>${r.P}</td><td>${r.W}</td><td>${r.D}</td><td>${r.L}</td><td>${r.F}:${r.A}</td><td>${r.GD > 0 ? "+" : ""}${r.GD}</td><td class="big">${r.Pts}</td></tr>`).join("") + `</table></div>`;
+    leagueTable(true).map((r, i) => `<tr class="${r.lv ? "lvrow" : ""}"><td>${i + 1}</td><td><span class="tn">${badge(r.k)}<span>${esc(team(r.k).n)}</span></span></td><td>${r.P}</td><td>${r.W}</td><td>${r.D}</td><td>${r.L}</td><td>${r.F}:${r.A}</td><td>${r.GD > 0 ? "+" : ""}${r.GD}</td><td class="big">${r.Pts}</td></tr>`).join("") + `</table></div>`;
 }
 function updateSavebar() {
   const n = Object.keys(S.draft).length;
@@ -632,6 +656,31 @@ window.addEventListener("hashchange", () => {            // editing the address 
   if (PAGE !== "game" || !S.me || !S.weeks.length) return;
   const hp = parseHash(); S.pane = hp.pane; if (S.weeks.includes(hp.week)) S.week = hp.week; renderGame();
 });
+(function pullToRefresh() {
+  if (PAGE === "login") return;
+  const bar = document.createElement("div"); bar.id = "ptr"; bar.innerHTML = "<span></span>"; document.body.appendChild(bar);
+  let y0 = null, dy = 0;
+  const reset = () => { bar.classList.remove("spin", "ready"); bar.style.transform = ""; bar.style.opacity = 0; };
+  addEventListener("touchstart", e => { y0 = (scrollY <= 0 && e.touches.length === 1 && !S.refreshing && !e.target.closest("select,input,textarea,dialog,.savebar")) ? e.touches[0].clientY : null; dy = 0; }, { passive:true });
+  addEventListener("touchmove", e => {
+    if (y0 == null) return; if (scrollY > 0) { y0 = null; reset(); return; }
+    dy = Math.max(0, e.touches[0].clientY - y0);
+    bar.style.transform = `translate(-50%, ${Math.min(dy * 0.45, 64)}px)`; bar.style.opacity = Math.min(1, dy / 70); bar.classList.toggle("ready", dy > 110);
+  }, { passive:true });
+  addEventListener("touchend", async () => {
+    if (y0 == null) return; const go = dy > 110; y0 = null; dy = 0;
+    if (!go) return reset();
+    bar.classList.add("spin"); bar.style.transform = "translate(-50%, 44px)"; bar.style.opacity = 1;
+    await refreshAll(); reset();
+  }, { passive:true });
+  addEventListener("touchcancel", () => { y0 = null; reset(); }, { passive:true });
+})();
+let hiddenAt = 0;                                        // coming back to the app after a while (iPhone home-screen app) = refresh
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (hiddenAt && Date.now() - hiddenAt > 90e3 && S.me) refreshAll(true);
+});
+window.addEventListener("pageshow", e => { if (e.persisted && S.me) refreshAll(true); });
 window.addEventListener("beforeunload", e => { if (Object.keys(S.draft).length) e.preventDefault(); });
 setInterval(() => {                                     // live countdown + lock matches at kickoff
   document.querySelectorAll("[data-cd]").forEach(el => el.textContent = cd(+el.dataset.cd));
@@ -643,7 +692,6 @@ setInterval(() => {                                     // live countdown + lock
 }, 1000);
 setInterval(() => { if (S.me && PAGE === "game" && !Object.keys(S.draft).length) loadPicks().then(renderGame); }, 5 * 60e3);
 setInterval(() => { if (S.me && PAGE === "game" && !document.hidden) pollLive(); }, 60e3);   // live scores every minute
-setTimeout(() => { if (S.me && PAGE === "game") pollLive(); }, 1500);
 
 /* ---------------- boot ---------------- */
 (async function boot() {

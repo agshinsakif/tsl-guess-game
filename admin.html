@@ -4,9 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TSL Guess Game</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='46' fill='%23c8102e'/><text x='50' y='66' font-size='46' text-anchor='middle' fill='white' font-family='Arial' font-weight='700'>1X2</text></svg>">
-<link rel="stylesheet" href="style.css?v=202612121523">
-<link rel="modulepreload" href="app.js?v=202612121523">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TSL Game">
+<meta name="theme-color" content="#0d0a0b">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='.47' stop-color='%230c0c0e'/><stop offset='.47' stop-color='white'/><stop offset='.5' stop-color='white'/><stop offset='.5' stop-color='%23e4131f'/></linearGradient></defs><rect width='100' height='100' rx='24' fill='url(%23g)'/><text x='50' y='64' font-size='34' font-weight='800' text-anchor='middle' fill='white' font-family='Arial'>1X2</text></svg>">
+<link rel="stylesheet" href="style.css?v=202612122040">
+<link rel="modulepreload" href="app.js?v=202612122040">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js">
@@ -28,13 +32,13 @@
     var b = document.getElementById("boot"); setTimeout(function () { b.classList.add("done"); setTimeout(function () { b.remove(); }, 400); }, 120);
   };
   window.__bootFail = function (m) { clearInterval(iv); document.getElementById("boot").classList.add("fail"); lb.textContent = m; };
-  var local = function () { return fetch("data.json?" + Date.now()).then(function (r) { return r.json(); }); };
+  var local = function () { return fetch("data.json?" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }); };
   // newest copy straight from the repo (updates minutes after the Action runs); the site's own copy is the backup
-  window.__data = fetch("https://raw.githubusercontent.com/agshinsakif/tsl-guess-game/main/data.json?" + Date.now())
+  window.__data = fetch("https://raw.githubusercontent.com/agshinsakif/tsl-guess-game/main/data.json?" + Date.now(), { cache: "no-store" })
     .then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) { if (!d.matches) throw 0; return d; }).catch(local);
   setTimeout(function () { window.__prog(14); }, 0);
 })();
 </script>
-<script type="module" src="app.js?v=202612121523"></script>
+<script type="module" src="app.js?v=202612122040"></script>
 </body>
 </html>
