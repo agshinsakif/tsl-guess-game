@@ -747,6 +747,7 @@ if (PAGE === "game") {
     const commit = !!st.adj && (Math.abs(dx) > W * 0.3 || fast);
     busy = true; g = null;
     const tr = "transform .24s ease-out"; pn.style.transition = tr; if (st.adj) st.adj.style.transition = tr;
+    if (commit) { const np = PANES[PANES.indexOf(S.pane) + st.dir]; document.querySelectorAll(".ptabs button").forEach(b => b.classList.toggle("on", b.dataset.v === np)); }   // tab title changes at once
     pn.style.transform = `translateX(${commit ? -st.dir * (W + GAP) : 0}px)`;
     if (st.adj) st.adj.style.transform = `translateX(${commit ? 0 : st.dir * (W + GAP)}px)`;
     setTimeout(() => {
