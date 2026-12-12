@@ -133,7 +133,9 @@ async function pollLive() {
       const a = espnTeam([side.away?.team?.displayName, side.away?.team?.shortDisplayName, side.away?.team?.location]);
       if (!h || !a) console.warn("live: unknown team", side.home?.team?.displayName, side.away?.team?.displayName);
       const m = h && a && S.byId[`${h}-${a}`]; if (!m || ty.state === "pre") continue;
-      const v = { s:`${parseInt(side.home.score) || 0}-${parseInt(side.away.score) || 0}`, fin:ty.state === "post", clock:ty.shortDetail || st.displayClock || "" };
+      const txt = `${ty.name || ""} ${ty.shortDetail || ""} ${ty.detail || ""} ${ty.description || ""}`;
+      const fin = ty.state === "post" || ty.completed === true || /FULL_TIME|FINAL|\bFT\b|full[- ]?time/i.test(txt);   // ESPN may say "FT" a little before it flips the state
+      const v = { s:`${parseInt(side.home.score) || 0}-${parseInt(side.away.score) || 0}`, fin, clock:ty.shortDetail || st.displayClock || "" };
       if (JSON.stringify(S.live[m.id]) !== JSON.stringify(v)) { S.live[m.id] = v; changed = true; }
     }
   }
