@@ -88,27 +88,9 @@ const res = m => { const sc = effS(m); if (!sc) return null; const [h, a] = sc.s
 const team = k => S.data.teams[k] || { n:k, c:k };
 // round team badge in the club's own colours (+ short code); drawn here, no club artwork
 const BADGE = { ALY:["#f58220","#00964b"], AMD:["#d71920","#0a7d3b"], BJK:["#141414","#ffffff"], CRS:["#0a8f4d","#1b4f9c"], CRM:["#c8102e","#141414"], ERZ:["#1d5fa8","#ffffff"], EYP:["#5b2a86","#f4c20d"], FB:["#0b2a5b","#ffd400"], GS:["#a90432","#fdb913"], GFK:["#d71920","#141414"], GEN:["#d71920","#141414"], GOZ:["#f4c20d","#d71920"], BFK:["#f26522","#0c2340"], KSP:["#0b2a5b","#ffffff"], KOC:["#0a8f4d","#141414"], KON:["#0a7d3b","#ffffff"], SAM:["#d71920","#ffffff"], TS:["#7a1230","#2aa3dc"] };
-const LOGO = {ALY:"alanyaspor/alanyaspor", AMD:"amed", BFK:"basaksehir/basaksehir", BJK:"besiktas/besiktas", CRS:"caykur-rizespor/caykur-rizespor", CRM:"corum", ERZ:"erzurumspor", EYP:"eyupspor/eyupspor", FB:"fenerbahce/fenerbahce", GS:"galatasaray/galatasaray", GFK:"gaziantep-fk/gaziantep-fk", GEN:"genclerbirligi", GOZ:"goztepe-izmir/goztepe-izmir", KSP:"kasimpasa/kasimpasa", KOC:"kocaelispor", KON:"konyaspor/konyaspor", SAM:"samsunspor/samsunspor", TS:"trabzonspor/trabzonspor"};
-const svgUrl = k => { const s = (LOGO[k] || "").split("/").pop(); return s ? `https://assets.footylogos.com/logos/${s}/${s}-logo-footylogos.svg` : ""; };
-// 1st choice: ESPN's own team logos (same service as the live scores), 2nd: footylogos SVG, 3rd: the round badge
-S.logos = (() => { try { return JSON.parse(localStorage.getItem("tsl.logos") || "{}"); } catch { return {}; } })();
-const logoUrl = k => S.logos[k] || svgUrl(k);
-async function loadLogos() {
-  if (Object.keys(S.logos).length >= 15 && +localStorage.getItem("tsl.logosT") > Date.now() - 7 * 86400e3) return;
-  try {
-    const j = await (await fetch("https://site.api.espn.com/apis/site/v2/sports/soccer/tur.1/teams")).json();
-    const L = {};
-    for (const x of j.sports?.[0]?.leagues?.[0]?.teams || []) {
-      const tm = x.team || {}, k = espnTeam([tm.displayName, tm.shortDisplayName, tm.name, tm.location]);
-      const url = (tm.logos || []).find(l => (l.rel || []).includes("dark"))?.href || tm.logos?.[0]?.href;
-      if (k && url) L[k] = url;
-    }
-    if (Object.keys(L).length) { S.logos = L; localStorage.setItem("tsl.logos", JSON.stringify(L)); localStorage.setItem("tsl.logosT", Date.now()); if (S.me) render(); }
-  } catch (e) { console.warn("logos unavailable", e); }
-}
-const LEAGUE_LOGO = "https://assets.footylogos.com/logos/super-lig-turkey/super-lig-turkey-logo-footylogos.svg";
+const logoUrl = k => `logos/${k}.png`;               // club logos live in the logos folder (KEY.png)
 const badge = k => { const [a, b] = BADGE[k] || ["#555555", "#ffffff"], v = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), dark = (v[0] * .299 + v[1] * .587 + v[2] * .114) < 150;
-  return `<i class="tb" style="--a:${a};--b:${b};--t:${dark ? "#fff" : "#111"}"><b>${esc(team(k).c)}</b><img src="${logoUrl(k)}" data-alt="${svgUrl(k)}" alt="" onload="this.parentNode.classList.add('has')" onerror="if(this.dataset.alt&&this.src!==this.dataset.alt){this.src=this.dataset.alt}else{this.remove()}"></i>`; };
+  return `<i class="tb" style="--a:${a};--b:${b};--t:${dark ? "#fff" : "#111"}"><b>${esc(team(k).c)}</b><img src="${logoUrl(k)}" alt="" onload="this.parentNode.classList.add('has')" onerror="this.remove()"></i>`; };
 // ---- live scores straight from ESPN's public feed (display only; standings use the saved final scores)
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/tur.1/scoreboard";
 const ALIASES = { AMD:["Amedspor","Amed"], CRS:["Rizespor"], CRM:["Corum"], BFK:["Basaksehir"], GFK:["Gaziantep"], ERZ:["Erzurum"] };
@@ -352,7 +334,6 @@ async function onUser(user) {
   if (me.admin) { const n = await syncMatches(false).catch(e => (console.warn(e), null)); if (n) toast(t("syncOk", n)); }
   if (PAGE === "game") { await loadPicks(); window.__prog?.(94); const hp = parseHash(); S.pane = hp.pane; S.week = S.weeks.includes(hp.week) ? hp.week : activeWeek(); }
   render();
-  if (PAGE === "game") loadLogos();
   if (PAGE === "game") pollLive();                       // ask ESPN right away: the saved data can be older than the match
 }
 
@@ -360,7 +341,7 @@ async function onUser(user) {
 function renderHeader() {
   const li = !!S.me, adm = !!S.me?.admin;
   $("#hdr").innerHTML = `<div class="bar">
-    <a class="brand" href="${PAGE === "admin" ? "admin.html" : li ? "game.html" : "index.html"}"><div class="logo">1X2</div><span>${t("title")}</span></a><div class="sp"></div>
+    <a class="brand" href="${PAGE === "admin" ? "admin.html" : li ? "game.html" : "index.html"}"><img class="logo" src="logos/league.png" alt=""><span>${t("title")}</span></a><div class="sp"></div>
     ${li ? `<span class="who">${adm ? "★ " : ""}${esc(S.me.d)}</span>` : ""}
     ${PAGE === "login" ? `<a class="btn sm" href="admin.html">${t("adminLogin")}</a>` : ""}
     ${PAGE === "game" && adm ? `<a class="btn sm" href="admin.html">${t("admin")}</a>` : ""}
@@ -526,7 +507,7 @@ function renderResults() {
   return h + `<div class="rcol">${weekCard(sc, S.week)}<div class="card pad"><div class="tabs">${["c", "x", "wc", "wo", "t"].map(k => `<button class="${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${D[k][0]}</button>`).join("")}</div>${rankTable(S.tab, sc)}</div></div>`;
 }
 function renderLeague() {
-  return `<div class="card pad narrow"><h3 class="lgh"><img class="lgl" src="${LEAGUE_LOGO}" alt="" onerror="this.remove()">${t("leagueTab")}</h3><table><tr><th>#</th><th>${t("team")}</th><th>${t("P")}</th><th>${t("W")}</th><th>${t("D")}</th><th>${t("L")}</th><th>${t("goals")}</th><th>${t("GD")}</th><th>${t("Pts")}</th></tr>` +
+  return `<div class="card pad narrow"><h3 class="lgh"><img class="lgl" src="logos/league.png" alt="" onerror="this.remove()">${t("leagueTab")}</h3><table><tr><th>#</th><th>${t("team")}</th><th>${t("P")}</th><th>${t("W")}</th><th>${t("D")}</th><th>${t("L")}</th><th>${t("goals")}</th><th>${t("GD")}</th><th>${t("Pts")}</th></tr>` +
     leagueTable(true).map((r, i) => `<tr class="${r.lv ? "lvrow" : ""}"><td>${i + 1}</td><td><span class="tn">${badge(r.k)}<span>${esc(team(r.k).n)}</span></span></td><td>${r.P}</td><td>${r.W}</td><td>${r.D}</td><td>${r.L}</td><td>${r.F}:${r.A}</td><td>${r.GD > 0 ? "+" : ""}${r.GD}</td><td class="big">${r.Pts}</td></tr>`).join("") + `</table></div>`;
 }
 function updateSavebar() {

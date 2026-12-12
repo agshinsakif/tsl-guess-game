@@ -231,3 +231,9 @@ header{border-bottom-color:rgba(228,19,31,.25)}
   .opt.sel.no{background:#3b1719;border-color:#ff6b6b;color:#ff6b6b}
 }
 .tb.has{background:none}
+
+img.logo{width:34px;height:34px;background:none;border-radius:0;object-fit:contain}
+#boot img.logo{width:84px;height:84px;margin:0 auto 18px;display:block}
+.tb.has{width:30px;height:30px}
+.lgl{height:34px}
+@media (prefers-color-scheme:light){img.logo,.lgl{filter:drop-shadow(0 1px 2px rgba(0,0,0,.25))}}
