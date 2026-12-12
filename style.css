@@ -210,11 +210,11 @@ header{border-bottom-color:rgba(228,19,31,.25)}
 }
 .opt.sel small{color:inherit;opacity:.7}
 /* real club / league logos if you add them to the logos folder */
-.tb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none}
+.tb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0}
 .tb{position:relative}
 .tb.has{background:none;box-shadow:none;width:28px;height:28px}
 .tb.has b{display:none}
-.tb.has img{display:block}
+.tb.has img{opacity:1}
 .lgh{display:flex;align-items:center;gap:10px}
 .lgl{height:30px;width:auto}
 
