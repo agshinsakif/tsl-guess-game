@@ -136,7 +136,7 @@ async function pollLive() {
       if (JSON.stringify(S.live[m.id]) !== JSON.stringify(v)) { S.live[m.id] = v; changed = true; }
     }
   }
-  if (changed && S.me && PAGE === "game" && S.pane !== "standings") renderGame();
+  if (changed && S.me && PAGE === "game") renderGame();
 }
 const fmtX = x => !x ? "0" : x >= 1e12 ? x.toExponential(2) : x.toLocaleString(LOC(), { maximumFractionDigits:2 });
 const fmtT = ms => new Date(ms).toLocaleTimeString(LOC(), { hour:"2-digit", minute:"2-digit" });
@@ -198,10 +198,12 @@ function scores() {
   rows.forEach(r => { if (!r.anyX) r.x = 0; });
   return rows;
 }
-function leagueTable() {
-  const T = Object.fromEntries(Object.keys(S.data.teams).map(k => [k, { k, P:0, W:0, D:0, L:0, F:0, A:0 }]));
+function leagueTable(withLive) {
+  const T = Object.fromEntries(Object.keys(S.data.teams).map(k => [k, { k, P:0, W:0, D:0, L:0, F:0, A:0, lv:false }]));
   for (const m of S.M) {
-    if (!m.s) continue; const [h, a] = m.s.split("-").map(Number); const H = T[m.h], A = T[m.a]; if (!H || !A) continue;
+    const lv = withLive && !m.s && started(m) ? S.live[m.id] : null, sc = m.s || lv?.s;      // live / just-finished scores count here (marked yellow)
+    if (!sc) continue; const [h, a] = sc.split("-").map(Number); const H = T[m.h], A = T[m.a]; if (!H || !A) continue;
+    if (lv) H.lv = A.lv = true;
     H.P++; A.P++; H.F += h; H.A += a; A.F += a; A.A += h;
     if (h > a) { H.W++; A.L++; } else if (h < a) { A.W++; H.L++; } else { H.D++; A.D++; }
   }
@@ -467,7 +469,7 @@ function weekCard(sc, w) {
     rankRows(rows, r => T.get(r).c).map(({ r, rank }) => { const v = T.get(r);
       return `<tr class="${r.p.u === me ? "me" : ""}"><td>${rank}</td><td>${esc(r.p.d)}</td>
       <td class="big ${v.live ? "lvtot" : ""}">${v.c}${crown(r.wk[w].c, bc, "c")}</td><td class="${v.live ? "lvtot" : ""}">${fmtX(v.x)}${crown(r.wk[w].x, bx, "x")}</td></tr>`; }).join("") +
-    `</table>${ms.some(m => lres(m)?.prov) ? `<p class="mut" style="font-size:12px;margin:8px 0 0">${t("liveNote")}</p>` : ""}</div>`;
+    `</table></div>`;
 }
 function renderResults() {
   const sc = scores(), v = localStorage.getItem("tsl.rv") === "tabs" ? "tabs" : "all", D = rankDefs();
@@ -478,7 +480,7 @@ function renderResults() {
 }
 function renderLeague() {
   return `<div class="card pad narrow"><h3>${t("leagueTab")}</h3><table><tr><th>#</th><th>${t("team")}</th><th>${t("P")}</th><th>${t("W")}</th><th>${t("D")}</th><th>${t("L")}</th><th>${t("goals")}</th><th>${t("GD")}</th><th>${t("Pts")}</th></tr>` +
-    leagueTable().map((r, i) => `<tr><td>${i + 1}</td><td>${esc(team(r.k).n)}</td><td>${r.P}</td><td>${r.W}</td><td>${r.D}</td><td>${r.L}</td><td>${r.F}:${r.A}</td><td>${r.GD > 0 ? "+" : ""}${r.GD}</td><td class="big">${r.Pts}</td></tr>`).join("") + `</table></div>`;
+    leagueTable(true).map((r, i) => `<tr class="${r.lv ? "lvrow" : ""}"><td>${i + 1}</td><td>${esc(team(r.k).n)}</td><td>${r.P}</td><td>${r.W}</td><td>${r.D}</td><td>${r.L}</td><td>${r.F}:${r.A}</td><td>${r.GD > 0 ? "+" : ""}${r.GD}</td><td class="big">${r.Pts}</td></tr>`).join("") + `</table></div>`;
 }
 function updateSavebar() {
   const n = Object.keys(S.draft).length;

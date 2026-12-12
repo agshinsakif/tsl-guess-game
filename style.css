@@ -173,3 +173,5 @@ a.btn{text-decoration:none;display:inline-block;color:inherit}
 .lvadd{color:var(--ylw);font-weight:700;font-size:13px}
 
 td.lvtot{color:var(--ylw)!important}
+
+tr.lvrow td{color:var(--ylw)!important;font-weight:600}
