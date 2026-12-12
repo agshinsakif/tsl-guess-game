@@ -28,7 +28,10 @@
     var b = document.getElementById("boot"); setTimeout(function () { b.classList.add("done"); setTimeout(function () { b.remove(); }, 400); }, 120);
   };
   window.__bootFail = function (m) { clearInterval(iv); document.getElementById("boot").classList.add("fail"); lb.textContent = m; };
-  window.__data = fetch("data.json?" + Date.now()).then(function (r) { return r.json(); });
+  var local = function () { return fetch("data.json?" + Date.now()).then(function (r) { return r.json(); }); };
+  // newest copy straight from the repo (updates minutes after the Action runs); the site's own copy is the backup
+  window.__data = fetch("https://raw.githubusercontent.com/agshinsakif/tsl-guess-game/main/data.json?" + Date.now())
+    .then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) { if (!d.matches) throw 0; return d; }).catch(local);
   setTimeout(function () { window.__prog(14); }, 0);
 })();
 </script>
