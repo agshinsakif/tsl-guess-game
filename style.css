@@ -1,5 +1,5 @@
 :root{--bg:#f8f4f3;--card:#fff;--ink:#17191e;--mut:#6f6a6d;--line:#e8dfdd;--soft:#f3ecea;--acc:#d71920;--accs:#fce8ea;--ok:#15803d;--oks:#e5f4ea;--bad:#b42318;--bads:#fdecea;--r:14px;--sh:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04)}
-@media (prefers-color-scheme:dark){:root{--bg:#0d0a0b;--card:#181214;--ink:#f1ecee;--mut:#a89fa3;--line:#2e2225;--soft:#241a1d;--acc:#ef2b3c;--accs:#42141b;--oks:#16301f;--bads:#3a1c1a;--sh:none}}
+@media (prefers-color-scheme:dark){:root{--bg:#0d0a0b;--card:#181214;--ink:#f1ecee;--mut:#a89fa3;--line:#2e2225;--soft:#241a1d;--acc:#ef2b3c;--accs:#42141b;--oks:#16301f;--ok:#4ade80;--bad:#ff6b6b;--bads:#3b1719;--sh:none}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 button,input,select{font:inherit;color:inherit}
@@ -187,7 +187,7 @@ body{background:radial-gradient(ellipse 80% 55% at 90% -8%,rgba(228,19,31,.18),t
 @media (prefers-color-scheme:dark){body{background:radial-gradient(ellipse 85% 60% at 92% -10%,rgba(228,19,31,.34),transparent 62%),radial-gradient(ellipse 60% 50% at -5% 108%,rgba(228,19,31,.16),transparent 62%),var(--bg);background-attachment:fixed}}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(118deg,transparent 58%,rgba(228,19,31,.05) 58% 66%,transparent 66% 72%,rgba(228,19,31,.04) 72% 76%,transparent 76%)}
 header{border-bottom-color:rgba(228,19,31,.25)}
-.seg button.on,.tabs button.on,.opt.sel{background:var(--acc);border-color:var(--acc);color:#fff}
+.seg button.on,.tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .tb{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--a);box-shadow:inset 0 0 0 2px var(--b);vertical-align:middle;margin:0 7px;font-style:normal;flex:none}
 .tb b{font-size:7.5px;font-weight:800;letter-spacing:-.02em;color:var(--t,#fff)}
 .teams .h .tb,.teams .a .tb{margin-top:-3px}
@@ -199,3 +199,24 @@ header{border-bottom-color:rgba(228,19,31,.25)}
 .tn{display:flex;align-items:center;text-align:left}
 .tn .tb{margin-left:0}
 .logo{font-size:10.5px;letter-spacing:-.04em}
+
+/* pick colours: chosen = light, finished right = green, finished wrong = red, live right = yellow, live wrong = pink */
+.opt.sel{background:#f1ecee;color:#17131a;border-color:#f1ecee}
+@media (prefers-color-scheme:dark){
+  .opt.sel{background:#e9e3e6;color:#1a1215;border-color:#e9e3e6}
+  .opt.ok{background:#12301d;border-color:#4ade80;color:#4ade80}
+  .opt.no{background:#3b1719;border-color:#ff6b6b;color:#ff6b6b}
+  .chip.ok{background:#12301d;color:#4ade80}.chip.no{background:#3b1719;color:#ff6b6b}
+}
+.opt.sel small{color:inherit;opacity:.7}
+/* real club / league logos if you add them to the logos folder */
+.tb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none}
+.tb{position:relative}
+.tb.has{background:none;box-shadow:none;width:28px;height:28px}
+.tb.has b{display:none}
+.tb.has img{display:block}
+.lgh{display:flex;align-items:center;gap:10px}
+.lgl{height:30px;width:auto}
+
+.teams .h span,.teams .a span{overflow-wrap:normal;word-break:normal;min-width:0}
+@media (max-width:430px){.teams{gap:6px;font-size:14.5px}.teams .tb{width:22px;height:22px;margin:0 5px}.teams .tb.has{width:26px;height:26px}.tb b{font-size:7px}}
