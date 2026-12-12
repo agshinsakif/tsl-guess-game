@@ -342,11 +342,10 @@ function renderHeader() {
   const li = !!S.me, adm = !!S.me?.admin;
   const brand = `<a class="brand" href="${PAGE === "admin" ? "admin.html" : li ? "game.html" : "index.html"}"><img class="logo" src="logos/league.png" alt=""><span>${t("title")}</span></a>`;
   $("#hdr").innerHTML = `${li ? `<div class="whorow">${brand}</div>` : ""}<div class="bar">
-    ${li ? `<div class="whowrap"><button class="who" data-act="whoMenu" aria-haspopup="true">${adm ? "★ " : ""}${esc(S.me.d)} <i>▾</i></button><div class="umenu hidden" id="umenu"><button data-act="pwOpen">${t("changePw")}</button></div></div>` : brand}<div class="sp"></div>
+    ${li ? `<div class="whowrap"><button class="who" data-act="whoMenu" aria-haspopup="true">${adm ? "★ " : ""}${esc(S.me.d)} <i>▾</i></button><div class="umenu hidden" id="umenu"><button data-act="pwOpen">${t("changePw")}</button><button data-act="logout">${t("logout")}</button></div></div>` : brand}<div class="sp"></div>
     ${PAGE === "login" ? `<a class="btn sm" href="admin.html">${t("adminLogin")}</a>` : ""}
     ${PAGE === "game" && adm ? `<a class="btn sm" href="admin.html">${t("admin")}</a>` : ""}
     ${PAGE === "admin" && adm ? `<a class="btn sm" href="game.html">${t("game")}</a>` : ""}
-    ${li ? `<button class="btn sm" data-act="logout">${t("logout")}</button>` : ""}
     <div class="seg"><button data-act="lang" data-v="en" class="${lang === "en" ? "on" : ""}">EN</button><button data-act="lang" data-v="tr" class="${lang === "tr" ? "on" : ""}">TR</button></div></div>`;
 }
 function render() {
