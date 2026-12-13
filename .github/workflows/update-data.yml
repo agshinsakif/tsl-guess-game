@@ -127,7 +127,7 @@ jobs:
               except Exception: return None
               if v == 0: return None
               return round(1 + (v / 100 if v > 0 else 100 / -v), 2)
-          added = fin = espn_odds = bad = 0; espn_sample = []; core_sample = []; no_odds = []; used = {}; PROV = None
+          added = fin = espn_odds = bad = 0; espn_sample = []; core_sample = []; core_full = []; no_odds = []; used = {}; PROV = None
           for dd in range(-4, 8):                  # one request per day: 4 days back, today, 7 days ahead
               day = (now + datetime.timedelta(days=dd)).strftime("%Y%m%d")
               try:
@@ -161,8 +161,21 @@ jobs:
                           pick_o = next((o for o in items if PROV and name(o) == PROV), None) or next((o for pn in ("DraftKings", "ESPN BET", "Bet365", "William Hill") for o in items if pn.lower() in name(o).lower()), None) or items[0]
                           PROV = PROV or name(pick_o)
                           ml = pick_o.get("moneyline") or {}
-                          g = lambda old, new: ((pick_o.get(old) or {}).get("current") or {}).get("moneyLine") or (pick_o.get(old) or {}).get("moneyLine") or (((ml.get(new) or {}).get("close") or {}).get("odds")) or (((ml.get(new) or {}).get("open") or {}).get("odds"))
-                          d = [am2dec(g("homeTeamOdds", "home")), am2dec(g("drawOdds", "draw")), am2dec(g("awayTeamOdds", "away"))]
+                          def am(x, depth=0):               # find an American-odds number inside whatever shape ESPN used
+                              if x is None or depth > 4: return None
+                              if isinstance(x, (int, float)): return x
+                              if isinstance(x, str):
+                                  try: return float(x.replace("+", ""))
+                                  except Exception: return None
+                              if isinstance(x, dict):
+                                  for k in ("moneyLine", "moneyline", "american", "odds", "value", "current", "close", "open"):
+                                      r = am(x.get(k), depth + 1)
+                                      if r: return r
+                              return None
+                          cand = lambda old, new: am(pick_o.get(old)) or am(ml.get(new))
+                          raw = [cand("homeTeamOdds", "home"), cand("drawOdds", "draw"), cand("awayTeamOdds", "away")]
+                          d = [am2dec(v) for v in raw]
+                          if not all(d) and not core_full: core_full.append(1); print("  odds could not be read, full item:", json.dumps(pick_o)[:3500]); print("  values found (home, draw, away):", raw)
                           if all(d): m["o"] = {"1": d[0], "X": d[1], "2": d[2]}; espn_odds += 1; used[name(pick_o)] = used.get(name(pick_o), 0) + 1
                           else: no_odds.append(f"{h}-{a}")
                       except Exception as ex2:
