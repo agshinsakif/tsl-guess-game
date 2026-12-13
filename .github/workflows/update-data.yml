@@ -19,6 +19,9 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Fetch and merge data
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          EVENT: ${{ github.event_name }}
         run: |
           python3 - <<'PY'
           import json, re, unicodedata, urllib.request, datetime
@@ -127,7 +130,7 @@ jobs:
               except Exception: return None
               if v == 0: return None
               return round(1 + (v / 100 if v > 0 else 100 / -v), 2)
-          added = fin = espn_odds = bad = 0; espn_sample = []; core_sample = []; core_full = []; no_odds = []; used = {}; PROV = None
+          added = fin = bad = 0
           for dd in range(-4, 8):                  # one request per day: 4 days back, today, 7 days ahead
               day = (now + datetime.timedelta(days=dd)).strftime("%Y%m%d")
               try:
@@ -150,45 +153,62 @@ jobs:
                   if state == "post" and hs is not None and as_ is not None:
                       fin += 1; sc = f"{int(float(hs))}-{int(float(as_))}"
                       if m.get("s") != sc: m["s"] = sc; added += 1
-                  if state == "pre" and kt(m) > now and e.get("id"):
-                      # ONE method for every match: ESPN's odds feed for the match, always the same bookmaker
-                      try:
-                          eid = e["id"]; cid = c.get("id") or eid
-                          items = [o for o in (json.loads(get(f"https://sports.core.api.espn.com/v2/sports/soccer/leagues/tur.1/events/{eid}/competitions/{cid}/odds")).get("items") or []) if isinstance(o, dict)]
-                          if not items: no_odds.append(f"{h}-{a}"); continue
-                          name = lambda o: ((o.get("provider") or {}).get("name") or "?")
-                          if not core_sample: core_sample.append(1); print("  espn odds sample:", json.dumps(items[0])[:500]); print("  bookmakers offered:", [name(o) for o in items])
-                          pick_o = next((o for o in items if PROV and name(o) == PROV), None) or next((o for pn in ("DraftKings", "ESPN BET", "Bet365", "William Hill") for o in items if pn.lower() in name(o).lower()), None) or items[0]
-                          PROV = PROV or name(pick_o)
-                          ml = pick_o.get("moneyline") or {}
-                          def am(x, depth=0):               # find an American-odds number inside whatever shape ESPN used
-                              if x is None or depth > 4: return None
-                              if isinstance(x, (int, float)): return x
-                              if isinstance(x, str):
-                                  try: return float(x.replace("+", ""))
-                                  except Exception: return None
-                              if isinstance(x, dict):
-                                  for k in ("moneyLine", "moneyline", "american", "odds", "value", "current", "close", "open"):
-                                      r = am(x.get(k), depth + 1)
-                                      if r: return r
-                              return None
-                          cand = lambda old, new: am(pick_o.get(old)) or am(ml.get(new))
-                          raw = [cand("homeTeamOdds", "home"), cand("drawOdds", "draw"), cand("awayTeamOdds", "away")]
-                          d = [am2dec(v) for v in raw]
-                          if not all(d) and not core_full: core_full.append(1); print("  odds could not be read, full item:", json.dumps(pick_o)[:3500]); print("  values found (home, draw, away):", raw)
-                          if all(d): m["o"] = {"1": d[0], "X": d[1], "2": d[2]}; espn_odds += 1; used[name(pick_o)] = used.get(name(pick_o), 0) + 1
-                          else: no_odds.append(f"{h}-{a}")
-                      except Exception as ex2:
-                          no_odds.append(f"{h}-{a}"); print(f"  espn odds not available for {h}-{a}:", ex2)
                 except Exception as ex:
                   print("  espn skipped one match:", ex)
-          print(f"espn {'ok' if bad < 12 else 'failed'}: finished matches {fin}, scores added or changed {added}, odds set {espn_odds} (bookmaker: {used})")
-          if no_odds: print("  matches WITHOUT odds:", no_odds)
+          print(f"espn {'ok' if bad < 12 else 'failed'}: finished matches {fin}, scores added or changed {added}")
 
+          # 3) odds for upcoming matches: ONE source (The Odds API), average of the bookmakers it lists.
+          #    One call returns ALL matches, so we only call when it is really needed (free plan = 500 credits a month):
+          #    a) "first look": some match in the next 7 days has no odds yet -> call (at most once every 4 hours), fill ONLY the empty ones
+          #    b) "final look": a match kicks off within 30 minutes and is not locked yet -> call once, update those matches, lock them
+          #    A locked match ("ol") or a started match is never touched again.
+          import os
+          KEY = os.environ.get("ODDS_API_KEY", "").strip()
+          manual = os.environ.get("EVENT") == "workflow_dispatch"
+          MIN = datetime.timedelta(minutes=1)
+          up = [m for m in M.values() if kt(m) > now]
+          final_set = [m for m in up if not m.get("ol") and kt(m) - now <= 30 * MIN]
+          first_set = [m for m in up if not m.get("o") and kt(m) - now <= datetime.timedelta(days=7)]
+          last = data.get("oddsAt")
+          waited = (now - datetime.datetime.strptime(last, "%Y-%m-%dT%H:%M:00Z").replace(tzinfo=datetime.timezone.utc)) if last else datetime.timedelta(days=99)
+          do_final = bool(final_set); do_first = bool(first_set) and (manual or waited >= datetime.timedelta(hours=4))
+          called = False
+          if not KEY:
+              print("odds: no ODDS_API_KEY secret set - odds not updated")
+          elif not (do_final or do_first):
+              print(f"odds: nothing to do (matches without odds in the next 7 days: {len(first_set)}, last look {last or 'never'})")
+          else:
+              try:
+                  req = urllib.request.Request(f"https://api.the-odds-api.com/v4/sports/soccer_turkey_super_league/odds?regions=eu&markets=h2h&oddsFormat=decimal&apiKey={KEY}", headers={"User-Agent": "tsl-guess-game"})
+                  r = urllib.request.urlopen(req, timeout=45); evs = json.loads(r.read().decode("utf-8", "replace")); called = True
+                  print(f"  odds api ({'final look' if do_final else 'first look'}) -> HTTP {r.status}, {len(evs)} matches, credits used {r.headers.get('x-requests-used')}, left {r.headers.get('x-requests-remaining')}")
+                  fin_ids = {m["id"] for m in final_set}; first_ids = {m["id"] for m in first_set} if do_first else set()
+                  got = 0; missing = []
+                  for ev in evs:
+                      h, a = team_any(ev.get("home_team")), team_any(ev.get("away_team"))
+                      if not h or not a: print("  odds api unknown team:", ev.get("home_team"), ev.get("away_team")); continue
+                      mid = f"{h}-{a}"; m = M.get(mid)
+                      if not m or kt(m) <= now or (mid not in fin_ids and mid not in first_ids): continue
+                      acc = {"1": [], "X": [], "2": []}
+                      for bk in ev.get("bookmakers") or []:
+                          for mk in bk.get("markets") or []:
+                              if mk.get("key") != "h2h": continue
+                              for oc in mk.get("outcomes") or []:
+                                  nm = oc.get("name"); key = "X" if nm == "Draw" else "1" if team_any(nm) == h else "2" if team_any(nm) == a else None
+                                  if key and oc.get("price"): acc[key].append(float(oc["price"]))
+                      if all(acc.values()): m["o"] = {k: round(sum(v) / len(v), 2) for k, v in acc.items()}; got += 1
+                      else: missing.append(mid)
+                      if mid in fin_ids: m["ol"] = 1                       # locked: this is the final odds
+                  for m in final_set: m["ol"] = 1
+                  print(f"odds ok: set for {got} matches; locked {len(final_set)} match(es) that kick off within 30 minutes")
+                  if missing: print("  odds not listed yet for:", missing)
+              except Exception as e:
+                  print("odds failed:", e)
+          if called: data["oddsAt"] = now.strftime("%Y-%m-%dT%H:%M:00Z")
 
           data["matches"] = sorted(M.values(), key=lambda m: (m["w"], m["k"], m["id"]))
           data["teams"] = {k: {"n": n, "c": c} for k, (n, c, _) in TEAMS.items()}
-          if json.dumps(data["matches"], sort_keys=True, ensure_ascii=False) != before:
+          if json.dumps(data["matches"], sort_keys=True, ensure_ascii=False) != before or called:
               data["updated"] = now.strftime("%Y-%m-%dT%H:%M:00Z")
               json.dump(data, open("data.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
               print("data.json updated")
